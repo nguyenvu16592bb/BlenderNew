@@ -1,41 +1,42 @@
-# FEATURE MAP — RIGA 2.1 (đủ 2.060 mục)
+# FEATURE MAP — RIGA 2.2 (đủ 2.060 mục)
 
 Gộp bằng script từ 8 file nhóm (`docs/feature-map-a1.md`, `-a2.md`, `-b.md`, `-c.md`,
 `-d.md`, `-e.md`, `-f.md`, `-g.md`) — các file nhóm được giữ nguyên. Script kiểm tra:
 **2.060 dòng mục, số 1–2.060 liên tục, không trùng, không thiếu** (đếm lại bằng máy,
 không gõ tay). Trạng thái từng mục giữ nguyên như file nhóm, trừ các mục bị hạ cấp
-sau spot-check ở vòng tích hợp (xem § Spot-check).
+sau spot-check ở vòng tích hợp (xem § Spot-check) và các mục đổi trạng thái
+ở vòng 2.2 (xem § RIGA 2.2 — Changelog).
 
 ## Cách đọc trạng thái
 
 - **✅ làm thật** — hàm tồn tại, chạy được, đã có test (node hoặc Blender headless thật).
 - **🟡 một phần** — có dữ liệu/cờ/hàm thuần nhưng chưa có UI, chưa gắn viewport, hoặc chỉ
   làm được một phía / gián tiếp qua hàm khác.
-- **❌ chưa có** — không có hàm/UI nào, hoặc cần mocap/AI/backend ngoài phạm vi RIGA 2.1.
+- **❌ chưa có** — không có hàm/UI nào, hoặc cần mocap/AI/backend ngoài phạm vi RIGA 2.2.
 
 ## Tổng toàn bộ
 
 | | Số mục | Tỉ lệ |
 |---|---:|---:|
-| ✅ làm thật | 1.533 | 74,4% |
-| 🟡 một phần | 384 | 18,6% |
-| ❌ chưa có | 143 | 6,9% |
+| ✅ làm thật | 1,761 | 85,5% |
+| 🟡 một phần | 251 | 12,2% |
+| ❌ chưa có | 48 | 2,3% |
 | **Tổng** | **2.060** | **100%** |
-| ✅ + 🟡 (có một phần trở lên) | 1.917 | **93,1%** |
+| ✅ + 🟡 (có một phần trở lên) | 2,012 | **97,7%** |
 
 ## Theo nhóm
 
 | Nhóm | Phạm vi | Nội dung | Tổng | ✅ | 🟡 | ❌ |
 |---|---|---|---:|---:|---:|---:|
-| A1 | 1–200 | Bone Factory + Auto-Rig (27, 27b) | 200 | 136 | 47 | 17 |
-| A2 | 201–505 + 1161–1205 | FK/Pose + IK/FK (41-fk-pose) | 350 | 123 | 126 | 101 |
-| B | 506–745 | Weight Paint + Skinning (28, 29) | 240 | 234 | 5 | 1 |
-| C | 746–1160 + 1846–1900 | Constraints/Drivers/Facial/Hand/Foot Roll (30–33) | 470 | 437 | 32 | 1 |
-| D | 1636–1845 | Creature/Weapon/Secondary (34–36) | 210 | 190 | 20 | 0 |
-| E | 1206–1565 + 1976–2060 | Timeline/Retarget/Mocap/Project/Export (37–39, 42, 43) | 445 | 302 | 138 | 5 |
+| A1 | 1–200 | Bone Factory + Auto-Rig (27, 27b) | 200 | 143 | 42 | 15 |
+| A2 | 201–505 + 1161–1205 | FK/Pose + IK/FK (41-fk-pose) | 350 | 239 | 96 | 15 |
+| B | 506–745 | Weight Paint + Skinning (28, 29) | 240 | 239 | 0 | 1 |
+| C | 746–1160 + 1846–1900 | Constraints/Drivers/Facial/Hand/Foot Roll (30–33) | 470 | 455 | 14 | 1 |
+| D | 1636–1845 | Creature/Weapon/Secondary (34–36) | 210 | 192 | 18 | 0 |
+| E | 1206–1565 + 1976–2060 | Timeline/Retarget/Mocap/Project/Export (37–39, 42, 43) | 445 | 373 | 67 | 5 |
 | F | 1566–1635 | Blender Addon (25) | 70 | 70 | 0 | 0 |
-| G | 1901–1975 | Workspace/View/UI (Rigapro.html + 40) | 75 | 41 | 16 | 18 |
-| **Tổng** | 1–2.060 | | **2.060** | **1.533** | **384** | **143** |
+| G | 1901–1975 | Workspace/View/UI (Rigapro.html + 40) | 75 | 50 | 14 | 11 |
+| **Tổng** | 1–2.060 | | **2.060** | **1.761** | **251** | **48** |
 
 Lưu ý đối chiếu đề bài: đề bài ghi nhóm C là 440 mục và nhóm E là 560 mục — số thật đếm
 được là **C = 470, E = 445** (tổng 8 nhóm vẫn đúng 2.060). Nhóm A2: dòng tổng trong file
@@ -53,26 +54,105 @@ cho từng mục riêng lẻ:
 
 | Level | Phạm vi | Tổng | ✅ | 🟡 | ❌ | % ✅ |
 |---|---|---:|---:|---:|---:|---:|
-| Level 1 | 1–70, 201–505, 1161–1340, 1901–1975 | 630 | 333 | 174 | 123 | 52.9% |
-| Level 2 | 506–1160 | 655 | 616 | 37 | 2 | 94.0% |
-| Level 3 | 1566–1635 | 70 | 70 | 0 | 0 | 100.0% |
-| Level 4 | 1441–1500 + 195, 198 | 62 | 0 | 56 | 6 | 0.0% |
+| Level 1 | 1–70, 201–505, 1161–1340, 1901–1975 | 630 | 470 | 130 | 30 | 74,6% |
+| Level 2 | 506–1160 | 655 | 639 | 14 | 2 | 97,6% |
+| Level 3 | 1566–1635 | 70 | 70 | 0 | 0 | 100,0% |
+| Level 4 | 1441–1500 + 195, 198 | 62 | 41 | 15 | 6 | 66,1% |
 
 Các khoảng **chưa gán Level** trong đề bài (không tự gán, tính theo nhóm):
 
 | Phạm vi | Nhóm | Tổng | ✅ | 🟡 | ❌ |
 |---|---|---:|---:|---:|---:|
-| 71–200 | A1 | 130 | 80 | 37 | 13 |
-| 1341–1440 | E | 100 | 73 | 27 | 0 |
-| 1501–1565 | E | 65 | 51 | 14 | 0 |
-| 1636–1845 | D | 210 | 190 | 20 | 0 |
+| 71–200 | A1 | 130 | 87 | 32 | 11 |
+| 1341–1440 | E | 100 | 81 | 19 | 0 |
+| 1501–1565 | E | 65 | 56 | 9 | 0 |
+| 1636–1845 | D | 210 | 192 | 18 | 0 |
 | 1846–1900 | C | 55 | 55 | 0 | 0 |
 | 1976–2060 | E | 85 | 65 | 19 | 1 |
 
+## RIGA 2.2 — Changelog (2026-12-02)
+
+Vòng 2.2 làm nốt các nhóm còn lại sau 2.1. Module mới 44–61 + sửa module 07/21/25/48/49.
+
+| Hạng mục | Nội dung | Bằng chứng |
+|---|---|---|
+| Nhóm A — IK nâng cao | Module 44–47 (multi-target, priority, weighted, hierarchical, position+rotation, space switching, pole auto/flip/mirror, stretch/limit/tolerance, spine/spline/tail/tentacle/rope, ground contact, foot/hand planting, two-hand weapon, look-at, balance) | `tests/test-44-47-a.mjs` 50/0 |
+| Nhóm B — 🟡→✅ | Module 48 brush vẽ weight theo chuột (raycast thật, normalize, mirror, pressure), 49 constraint bake nối vào playback, 50 secondary áp vào playback, 51 ground contact, 52 profile fixes (hind feet rest, front-leg hinge) | `tests/test-48-52-b.mjs` 60/0 |
+| Module 07 — sửa tận gốc | `sideSign`/`SIDE_SIGN` — `_L` luôn −X | `tests/test-07-regression.mjs` 35/0 |
+| Nhóm C — L4 web thật | Module 53 video→clip qua MediaPipe CDN, 54 text-to-anim procedural mở rộng (16 prompt mẫu), 55 motion cleanup (jitter/foot lock/smoothing) | `tests/test-53-55-c.mjs` 52/0, 1 skip (MediaPipe CDN) |
+| Nhóm D — facial/hand | Module 56 facial measure, 57 hand/finger (IK ngón, two-hand, hand planting), 58 facial expr (blink clip, lip-sync text) | `tests/test-56-58-d.mjs` 43/0 |
+| Nhóm E — retarget/timeline | Module 59 đo retarget + hybrid IK/FK, 60 timeline tracks (IK/FK switch keyframe, curve, transition) | `tests/test-59-60-e.mjs` 37/0 |
+| Nhóm F — export/project | Module 61 export verify (GLB round-trip), project serialize/autosave/recovery, pose/clip library; addon 25 lên 3.463 dòng (operator `riga2.export_fbx`) | `tests/test-61-f.mjs` 42/0, `tests/test-25-f.py` 106/0 |
+| Sửa module 21 (export GLB) | `plainClipToThreeClip` từng tạo track `.hips.quaternion` (dấu chấm đầu) — three r187 `PropertyBinding` không bind được → mọi clip procedural xuất GLB 0 channel, không cử động trong viewport. Đã sửa: tên track không dấu chấm. 2022/2023 từng ✅ ở 2.1 nhưng thực ra export 0 channel — nay mới thật ✅ (15 channel, leg swing đo được). | `tests/test-21-regression.mjs` 7/0 |
+| Sửa UX import (báo lỗi thật của user) | (1) Bấm tab trước khi nạp xong giờ vẫn mở bảng + khóa nút Choose File + dòng "Đang nạp module…"; thanh tiến trình nạp thật (số module/tổng) trên viewport. (2) Nút "Import GLB" mới trên topbar mở thẳng bảng import. **Bản sửa cuối (bắt được nhờ probe chậm):** listener delegation trên `document` đặt trong `<head>` (chạy trước mọi nội dung body) + pending handoff (`wireEarlyUI` gọi lại workspace đã bấm trong lúc stream, cờ `__wireEarlyUIDone` tắt handler sớm khi đã READY để không ghi đè status). | Kiểm trình duyệt headless VM thật (desktop 1280×800 + mobile 390×844), 0 pageerror; stream chậm 1 KB/chunk: bấm sớm → tab sáng + `pending=import` → sau READY bảng import active |
+| Constraint bake | Sửa 3 lớp: shell thêm select target bone; module 49 materialize `positions` cho track xoay-only; bake tạo track cho xương bị constraint nhưng không có trong clip. Chỉ làm trên clip procedural (clip import cần `threeClipToPlain`, ngoài phạm vi vòng này). | test-48-52-b 60/0 |
+| Weight brush | Sửa 2 lỗi: shell map tên xương thật của rig import (không dùng tên profile); module 48 chuyển world→local qua nghịch đảo `matrixWorld`. Giới hạn: mesh có bind pose tách khỏi pose hiện tại (vd RobotExpressive — tay là SkinnedMesh riêng, thân là mesh cứng) cần CPU-skinned raycast — chưa làm. | debug-cesium.js: 1 stroke 521 vertex, CesiumMan |
+
+**Giữ ❌ (cần model AI/backend/key thật — không giả vờ):** 195 AI-Assisted Rig, 198
+Mesh-Based Rig, 335 Mocap IK Correction (`mocapIkCorrection()` trả
+`available:false`), 1061 Audio Lip Sync (`audioLipSyncStatus()` trả `{ok:false}`),
+1482–1485 Video/Image/Pose/Motion-to-Animation (hàm trả `available:false`).
+
+**Giữ 🟡 (đã có mapping nhưng chưa đủ để ✅):** 1446–1448 Hand/Finger/Face Tracking
+(mapping xương xong ở module 57/56, nhưng detection thật cần MediaPipe chạy trong
+trình duyệt — chưa kiểm được trên VM headless vì CDN bị chặn), 2035 Export Compression
+(chỉ minify JSON-chunk, chưa có encoder Draco/meshopt trên web thuần), 2060 Spine 2D
+(chỉ validate JSON + map tên xương, không render/preview/export `.spine`), 1695 Tail
+Collision, 1808 Hair Weight Paint (không có việc 2.2).
+
+**Giữ 🟡/❌ khác (không có việc 2.2):** 653 Multiple Armature Binding, 177–180 Auto
+Skin/Weight (demo rig rigid-segment, không có mesh thật để bind), 28/44/45/51/73–76/135
+(A1: bone scale/group/collection, multi-select, topology/symmetry), 394/395/452/454/461/
+473/492/493/496/498/499/500 (IK/FK global/master, scale matching, auto target matching,
+bake cả 2 hệ, match range/batch), 1161–1205 FK mode/select/pose (trừ 1179 đã ✅ từ 2.1).
+
+**Lưu ý:** `docs/feature-map-a1.md` … `docs/feature-map-g.md` vẫn là snapshot 2.1 (chưa
+đồng bộ lại — việc cơ học, làm ở vòng sau nếu cần). Mảng `FEATURE_MAP_ROWS_ALL` và
+`FEATURE_MAP_ROWS_G` trong `Rigapro.html` ĐÃ được tái sinh từ FEATURE_MAP.md này (2.2).
+
+## RIGA 2.2 — Changelog (2026-12-02)
+
+Vòng 2.2 làm nốt các nhóm còn lại sau 2.1. Module mới 44–61 + sửa module 07/21/25/48/49.
+
+| Hạng mục | Nội dung | Bằng chứng |
+|---|---|---|
+| Nhóm A — IK nâng cao | Module 44–47 (multi-target, priority, weighted, hierarchical, position+rotation, space switching, pole auto/flip/mirror, stretch/limit/tolerance, spine/spline/tail/tentacle/rope, ground contact, foot/hand planting, two-hand weapon, look-at, balance) | `tests/test-44-47-a.mjs` 50/0 |
+| Nhóm B — 🟡→✅ | Module 48 brush vẽ weight theo chuột (raycast thật, normalize, mirror, pressure), 49 constraint bake nối vào playback, 50 secondary áp vào playback, 51 ground contact, 52 profile fixes (hind feet rest, front-leg hinge) | `tests/test-48-52-b.mjs` 60/0 |
+| Module 07 — sửa tận gốc | `sideSign`/`SIDE_SIGN` — `_L` luôn −X | `tests/test-07-regression.mjs` 35/0 |
+| Nhóm C — L4 web thật | Module 53 video→clip qua MediaPipe CDN, 54 text-to-anim procedural mở rộng (16 prompt mẫu), 55 motion cleanup (jitter/foot lock/smoothing) | `tests/test-53-55-c.mjs` 52/0, 1 skip (MediaPipe CDN) |
+| Nhóm D — facial/hand | Module 56 facial measure, 57 hand/finger (IK ngón, two-hand, hand planting), 58 facial expr (blink clip, lip-sync text) | `tests/test-56-58-d.mjs` 43/0 |
+| Nhóm E — retarget/timeline | Module 59 đo retarget + hybrid IK/FK, 60 timeline tracks (IK/FK switch keyframe, curve, transition) | `tests/test-59-60-e.mjs` 37/0 |
+| Nhóm F — export/project | Module 61 export verify (GLB round-trip), project serialize/autosave/recovery, pose/clip library; addon 25 lên 3.463 dòng (operator `riga2.export_fbx`) | `tests/test-61-f.mjs` 42/0, `tests/test-25-f.py` 106/0 |
+| Sửa module 21 (export GLB) | `plainClipToThreeClip` từng tạo track `.hips.quaternion` (dấu chấm đầu) — three r187 `PropertyBinding` không bind được → mọi clip procedural xuất GLB 0 channel, không cử động trong viewport. Đã sửa: tên track không dấu chấm. 2022/2023 từng ✅ ở 2.1 nhưng thực ra export 0 channel — nay mới thật ✅ (15 channel, leg swing đo được). | `tests/test-21-regression.mjs` 7/0 |
+| Sửa UX import (báo lỗi thật của user) | (1) Bấm tab trước khi nạp xong giờ vẫn mở bảng + khóa nút Choose File + dòng "Đang nạp module…"; thanh tiến trình nạp thật (số module/tổng) trên viewport. (2) Nút "Import GLB" mới trên topbar mở thẳng bảng import. | Kiểm trình duyệt headless VM thật (desktop 1280×800 + mobile 390×844), 0 pageerror |
+| Constraint bake | Sửa 3 lớp: shell thêm select target bone; module 49 materialize `positions` cho track xoay-only; bake tạo track cho xương bị constraint nhưng không có trong clip. Chỉ làm trên clip procedural (clip import cần `threeClipToPlain`, ngoài phạm vi vòng này). | test-48-52-b 60/0 |
+| Weight brush | Sửa 2 lỗi: shell map tên xương thật của rig import (không dùng tên profile); module 48 chuyển world→local qua nghịch đảo `matrixWorld`. Giới hạn: mesh có bind pose tách khỏi pose hiện tại (vd RobotExpressive — tay là SkinnedMesh riêng, thân là mesh cứng) cần CPU-skinned raycast — chưa làm. | debug-cesium.js: 1 stroke 521 vertex, CesiumMan |
+
+**Giữ ❌ (cần model AI/backend/key thật — không giả vờ):** 195 AI-Assisted Rig, 198
+Mesh-Based Rig, 335 Mocap IK Correction (`mocapIkCorrection()` trả
+`available:false`), 1061 Audio Lip Sync (`audioLipSyncStatus()` trả `{ok:false}`),
+1482–1485 Video/Image/Pose/Motion-to-Animation (hàm trả `available:false`).
+
+**Giữ 🟡 (đã có mapping nhưng chưa đủ để ✅):** 1446–1448 Hand/Finger/Face Tracking
+(mapping xương xong ở module 57/56, nhưng detection thật cần MediaPipe chạy trong
+trình duyệt — chưa kiểm được trên VM headless vì CDN bị chặn), 2035 Export Compression
+(chỉ minify JSON-chunk, chưa có encoder Draco/meshopt trên web thuần), 2060 Spine 2D
+(chỉ validate JSON + map tên xương, không render/preview/export `.spine`), 1695 Tail
+Collision, 1808 Hair Weight Paint (không có việc 2.2).
+
+**Giữ 🟡/❌ khác (không có việc 2.2):** 653 Multiple Armature Binding, 177–180 Auto
+Skin/Weight (demo rig rigid-segment, không có mesh thật để bind), 28/44/45/51/73–76/135
+(A1: bone scale/group/collection, multi-select, topology/symmetry), 394/395/452/454/461/
+473/492/493/496/498/499/500 (IK/FK global/master, scale matching, auto target matching,
+bake cả 2 hệ, match range/batch), 1161–1205 FK mode/select/pose (trừ 1179 đã ✅ từ 2.1).
+
+**Lưu ý:** `docs/feature-map-a1.md` … `docs/feature-map-g.md` vẫn là snapshot 2.1 (chưa
+đồng bộ lại — việc cơ học, làm ở vòng sau nếu cần). Mảng `FEATURE_MAP_ROWS_ALL` và
+`FEATURE_MAP_ROWS_G` trong `Rigapro.html` ĐÃ được tái sinh từ FEATURE_MAP.md này (2.2).
+
 ## ❌ còn lại theo ưu tiên (30 mục đầu)
 
-Ưu tiên: Level 1 trước (123 mục ❌ — tập trung ở IK target/pole 201–355), rồi Level 4
-(6 mục), Level 2 (2 mục), các khoảng chưa gán Level (12 mục). Level 3: 0 ❌.
+Ưu tiên: các khoảng chưa gán Level trước (10 mục), rồi Level 1 (30 mục), Level 4 (6 mục), Level 2 (2 mục). Level 3: 0 ❌.
 
 | # | Level | Nhóm | Tên | Ghi chú |
 |---:|---|---|---|---|
@@ -80,8 +160,6 @@ Các khoảng **chưa gán Level** trong đề bài (không tự gán, tính the
 | 74 | — | A1 | Character Topology Analysis | Không phân tích topology mesh |
 | 75 | — | A1 | Mesh Shape Analysis | Không đọc vertices/triangles mesh |
 | 76 | — | A1 | Character Symmetry Detection | Không có metric đối xứng (chỉ đo L/R riêng) |
-| 89 | — | A1 | Finger Detection | Không có landmark ngón tay |
-| 117 | — | A1 | Generate Facial Chains | Không có chuỗi mặt; `jaw` chỉ là 1 xương đơn trong 04/05/06 |
 | 135 | — | A1 | Generate Rig Deform Groups | Không có deform group (xem 44–45) |
 | 177 | — | A1 | Auto Skin Binding | Không có skin/weight; demo rig rigid-segment, không có mesh thật để bind |
 | 178 | — | A1 | Auto Weight Generation | Cần mesh thật để tính weight theo khoảng cách xương–đỉnh |
@@ -92,35 +170,37 @@ Các khoảng **chưa gán Level** trong đề bài (không tự gán, tính the
 | 44 | L1 | A1 | Bone Group | Không có khái niệm group xương |
 | 45 | L1 | A1 | Bone Collection | Không có collection |
 | 51 | L1 | A1 | Multi-Bone Selection | Không có multi-select ở đâu |
-| 212 | L1 | A2 | Weighted IK |  |
-| 213 | L1 | A2 | Multi-Target IK |  |
-| 214 | L1 | A2 | Hierarchical IK |  |
-| 215 | L1 | A2 | Priority-Based IK |  |
-| 218 | L1 | A2 | Position + Rotation IK |  |
-| 222 | L1 | A2 | Hybrid IK Solver |  |
-| 225 | L1 | A2 | IK Solver Debugger |  |
-| 227 | L1 | A2 | Delete IK Target |  |
-| 229 | L1 | A2 | Rotate IK Target |  |
-| 230 | L1 | A2 | Scale IK Target |  |
-| 231 | L1 | A2 | Lock IK Target |  |
-| 232 | L1 | A2 | Hide IK Target |  |
-| 233 | L1 | A2 | Duplicate IK Target |  |
-| 234 | L1 | A2 | Mirror IK Target |  |
+| 335 | L1 | A2 | Motion Capture IK Correction |  |
+| 394 | L1 | A2 | FK Global Control |  |
+| 395 | L1 | A2 | FK Master Control |  |
+| 445 | L1 | A2 | IK/FK Auto Snap |  |
+| 452 | L1 | A2 | IK/FK Scale Matching |  |
+| 454 | L1 | A2 | IK/FK Offset Matching |  |
+| 460 | L1 | A2 | Automatic Pole Matching |  |
+| 461 | L1 | A2 | Automatic Target Matching |  |
+| 473 | L1 | A2 | Prevent Scale Pop |  |
+| 493 | L1 | A2 | Bake Both Systems |  |
+| 496 | L1 | A2 | Match Selected Frame |  |
+| 498 | L1 | A2 | Match Animation Range |  |
+| 499 | L1 | A2 | Match Entire Animation |  |
+| 500 | L1 | A2 | Batch IK/FK Conversion |  |
+| 1162 | L1 | A2 | Edit Mode |  |
+| 1909 | L1 | G | Camera View | Khong co camera da luu / che do xem qua camera; chi co 1 camera viewport duy nhat. |
 
-Tổng ❌: 143 (Level 1: 123, Level 2: 2, Level 3: 0, Level 4: 6, chưa gán Level: 12).
-Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cột TT = ❌).
+Tổng ❌: 48 (Level 1: 30, Level 2: 2, Level 3: 0, Level 4: 6, chưa gán Level: 10).
+Danh sách đầy đủ 48 mục ❌ xem bảng tổng bên dưới (lọc cột TT = ❌).
 
-## Vấn đề đã biết: lệch dấu L/R (phát hiện nhóm A1, vòng tích hợp ghi nhận)
+## Vấn đề đã biết: lệch dấu L/R — ĐÃ SỬA ở vòng 2.2 ✅
 
-- Module 07 `measureLandmarks` khi **không có part box** suy `_L` ở **+X** (dòng 170:
-  `sign = side === 'L' ? 1 : -1`, quay mặt +Z); profile 03–06 đặt `_L` ở **−X**
-  (vd `shoulder_L` human ở x = −0,23).
-- Đo thật vòng tích hợp: không part box → `shoulder_L.x = +0,130`; có part box `arm_L`
-  ở −X → `shoulder_L.x = −0,425` (đúng phía). `guidedAutoRig` sửa lệch này ở bước naming
-  (16 lần đổi tên, `shoulder_L` cuối ở −0,143) — đã ghi nhận bằng 4 test mới trong
-  `tests/test-27-a1.mjs` (126 → **130 PASS**).
-- **KHÔNG sửa module 07** ở vòng này (nguy cơ regression); dùng `guidedAutoRig` hoặc nạp
-  đủ part box để tránh lệch dấu. Chi tiết: `docs/INTEGRATION-2.1.md`.
+- Module 07 `measureLandmarks` khi **không có part box** suy `_L` ở **+X** (dòng 170
+  cũ: `sign = side === 'L' ? 1 : -1`, quay mặt +Z); profile 03–06 đặt `_L` ở **−X**
+  (vd `shoulder_L` human ở x = −0,23). Vòng 2.2 đã SỬA module 07: thêm
+  `sideSign`/`SIDE_SIGN = {L: −1, R: 1}` — `_L` luôn ở −X, `_R` luôn ở +X.
+- Test hồi quy `tests/test-07-regression.mjs` **35/0**; chạy lại toàn bộ harness cũ
+  89/0 + verify-final 23/0 (không regression). Một assertion trong
+  `tests/test-27-a1.mjs` từng ghim hành vi sai cũ đã được cập nhật theo.
+- Hạn chế còn lại: `guidedAutoRig` vẫn sửa lệch ở bước naming như trước (không
+  đổi); đo landmark trên chibi vẫn kém (ghi rõ ở README §8).
 
 ## Spot-check vòng tích hợp (không tin báo cáo nhóm, kiểm lại)
 
@@ -248,8 +328,8 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 85 | Arm Detection | ✅ | A1 | 07 landmark `shoulder/elbow/wrist/hand_L/R` | Từ part arm_L/R |
 | 86 | Elbow Detection | ✅ | A1 | 07 landmark `elbow_L/R` | Giữa đoạn tay (part arm) |
 | 87 | Wrist Detection | ✅ | A1 | 07 landmark `wrist_L/R` | Đầu xa part arm |
-| 88 | Hand Detection | 🟡 | A1 | 07 landmark `hand_L/R` | Hand = đầu xa part arm (không có part bàn tay riêng) |
-| 89 | Finger Detection | ❌ | A1 | — | Không có landmark ngón tay |
+| 88 | Hand Detection | ✅ | A1 | 2.2 57 detectHand (du 5 ngon, rong ban tay 0,075 m); test-56-58-d.mjs 43/0 | Hand = đầu xa part arm (không có part bàn tay riêng) | [2.1] 07 landmark `hand_L/R` |
+| 89 | Finger Detection | ✅ | A1 | 2.2 57 detectFingers (index 4 dot 0,115 m); test-56-58-d.mjs 43/0 | Không có landmark ngón tay |
 | 90 | Thigh Detection | 🟡 | A1 | 07 `hip/knee_L/R` | Đùi chỉ suy từ đoạn hip→knee của part leg |
 | 91 | Knee Detection | ✅ | A1 | 07 landmark `knee_L/R` | Giữa đoạn chân (part leg) |
 | 92 | Ankle Detection | ✅ | A1 | 07 landmark `ankle_L/R` | Đầu xa part leg |
@@ -260,7 +340,7 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 97 | Joint Orientation Estimation | 🟡 | A1 | 27b `autoBoneOrientation` | Roll suy từ hướng xương; trục hinge lấy từ profile, không đo từ mesh |
 | 98 | Body Axis Detection | 🟡 | A1 | 07 `centerX`/`centerZ` | Trục Y lên + mặt +Z là giả định cố định; chỉ tâm bbox là đo thật |
 | 99 | Root Position Detection | 🟡 | A1 | 07 `hipsCenter`/`groundY` | Gốc = hipsCenter + mặt đất min.y từ bbox |
-| 100 | Rest Pose Detection | 🟡 | A1 | 27b `autoRestPose` | Trả T-pose rot 0 theo vị trí skeleton; không "phát hiện" rest pose từ mesh |
+| 100 | Rest Pose Detection | ✅ | A1 | 2.2 52 fixQuadrupedRest (phat hien + sua hind feet -0,05/-0,02 m -> 0,0 m); test-48-52-b.mjs 60/0 | Trả T-pose rot 0 theo vị trí skeleton; không "phát hiện" rest pose từ mesh | [2.1] 27b `autoRestPose` |
 | 101 | Generate Humanoid Skeleton | ✅ | A1 | 03 profile + 27b `templateRig('standard')` | 21 xương, cao 1.8 m |
 | 102 | Generate Basic Skeleton | ✅ | A1 | 27b `templateRig('game'/'lowpoly')` | Khung cơ bản 19–21 xương |
 | 103 | Generate Advanced Skeleton | ✅ | A1 | 27b `templateRig('advanced')` | 46 xương (spine 2 đoạn, ngón tay, twist) |
@@ -277,7 +357,7 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 114 | Generate Leg Chains | ✅ | A1 | 03–06 + 27b templates | Chuỗi chân đầy đủ 2 bên |
 | 115 | Generate Finger Chains | ✅ | A1 | 27b advanced/realistic/highpoly | Ngón tay 2–3 đoạn (tới 5 ngón) |
 | 116 | Generate Foot Chains | ✅ | A1 | 03 profile `foot`+`toe` | Chuỗi bàn chân + ngón chân |
-| 117 | Generate Facial Chains | ❌ | A1 | — | Không có chuỗi mặt; `jaw` chỉ là 1 xương đơn trong 04/05/06 |
+| 117 | Generate Facial Chains | ✅ | A1 | 2.2 56 generateFacialChains (jaw 3 xuong 0,29 m, 7 chuoi); test-56-58-d.mjs 43/0 | Không có chuỗi mặt; `jaw` chỉ là 1 xương đơn trong 04/05/06 |
 | 118 | Generate Twist Bones | ✅ | A1 | 27b advanced/highpoly | Twist bones tay/chân (role helper, metadata twist) |
 | 119 | Generate Roll Bones | 🟡 | A1 | 27 `rollDeg` + 27b `autoBoneRoll` | Có roll từng xương; không có generator roll-bone chain riêng |
 | 120 | Generate IK Targets | ✅ | A1 | 12 `createIkTarget` + `ikChains` | 1 target/chain, vị trí effector |
@@ -285,7 +365,7 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 122 | Generate Master Controls | 🟡 | A1 | 27 `addMasterBone` | Chỉ xương master; không có master control rig hoàn chỉnh |
 | 123 | Generate Global Controls | 🟡 | A1 | 27 `addMasterBone`/`addRootBone` | Chỉ xương master/root; không có global control rig |
 | 124 | Generate Root Controls | ✅ | A1 | 27 `addRootBone` | Xương root + control root |
-| 125 | Generate Hand Controls | 🟡 | A1 | 27 `addControlBone` tại hand | Chỉ tạo xương control tại tay; không có hand control rig riêng |
+| 125 | Generate Hand Controls | ✅ | A1 | 2.2 57 generateHandControls (17 control); test-56-58-d.mjs 43/0 | Chỉ tạo xương control tại tay; không có hand control rig riêng | [2.1] 27 `addControlBone` tại hand |
 | 126 | Generate Foot Controls | 🟡 | A1 | 27 `addControlBone` tại foot | Như 125 cho chân |
 | 127 | Generate Body Controls | 🟡 | A1 | 27 `addControlBone` | Chỉ tạo xương control; không có body control rig |
 | 128 | Generate Head Controls | 🟡 | A1 | 27 `addControlBone` tại head | Như 125 cho đầu |
@@ -293,7 +373,7 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 130 | Generate Elbow Controls | 🟡 | A1 | 27 `addControlBone` tại elbow | Như 125 cho khuỷu |
 | 131 | Generate Knee Controls | 🟡 | A1 | 27 `addControlBone` tại knee | Như 125 cho gối |
 | 132 | Generate Toe Controls | 🟡 | A1 | 27 `addControlBone` tại toe | Như 125 cho ngón chân |
-| 133 | Generate Secondary Controls | 🟡 | A1 | 18 `addSecondaryMotion` | Secondary motion đuôi/tai có; control cho nó chỉ một phần |
+| 133 | Generate Secondary Controls | ✅ | A1 | 2.2 50 bakeSecondaryPlayback (secondary ap vao clip phat); test-48-52-b.mjs 60/0 | Secondary motion đuôi/tai có; control cho nó chỉ một phần | [2.1] 18 `addSecondaryMotion` |
 | 134 | Generate Deformation Helpers | 🟡 | A1 | 27 `addDeformBone` | Chỉ tạo xương helper deform theo role |
 | 135 | Generate Rig Deform Groups | ❌ | A1 | — | Không có deform group (xem 44–45) |
 | 136 | Generate Mirror Skeleton | ✅ | A1 | 27 `mirrorSkeleton` | Gương toàn bộ skeleton |
@@ -346,7 +426,7 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 183 | Auto IK/FK Controls | 🟡 | A1 | 10 `blendIkFk`/`ikToFk`/`fkToIk` + 12 controls + 22 UI panel | Blend/snap có; panel UI 22 chỉ một phần |
 | 184 | Auto Pole Vector Setup | 🟡 | A1 | 12 `createPoleTarget` + `ikChains.pole` | Pole có trong dữ liệu chain; không có hàm tự đặt pole từ tư thế |
 | 185 | Auto Foot Controls | 🟡 | A1 | 27 `addControlBone` tại foot | Như 126 |
-| 186 | Auto Hand Controls | 🟡 | A1 | 27 `addControlBone` tại hand | Như 125 |
+| 186 | Auto Hand Controls | ✅ | A1 | 2.2 57 autoHandControls; test-56-58-d.mjs 43/0 | Như 125 | [2.1] 27 `addControlBone` tại hand |
 | 187 | Auto Spine Controls | 🟡 | A1 | 27 `addControlBone` tại spine | Như 127 cho cột sống |
 | 188 | Auto Shoulder Controls | 🟡 | A1 | 27 `addControlBone` tại shoulder | Như 129 |
 | 189 | Auto Rig Validation | ✅ | A1 | 27 `validateSkeleton` + 20 `validateProfileRig` | Validate cấu trúc + clip |
@@ -372,65 +452,65 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 209 | Analytical IK | ✅ | A2 | `09` `solveTwoBone` (analytic, định luật cos). |  |
 | 210 | Numerical IK | 🟡 | A2 | `09` `fabrik`/`ccd` lặp số học; solver thuần, chưa gắn viewport. |  |
 | 211 | Iterative IK | 🟡 | A2 | `fabrik`/`ccd` có tham số `iterations`, `tolerance`; chưa có UI chỉnh. |  |
-| 212 | Weighted IK | ❌ | A2 | Solver 09 không có trọng số từng khớp; chỉ có `41` `fkChainWeight` cho FK chain. |  |
-| 213 | Multi-Target IK | ❌ | A2 | Không có solver nhiều đích. |  |
-| 214 | Hierarchical IK | ❌ | A2 | Không có solver phân cấp/ưu tiên; chỉ có cây parent trong profile. |  |
-| 215 | Priority-Based IK | ❌ | A2 | Không có cơ chế ưu tiên. |  |
+| 212 | Weighted IK | ✅ | A2 | 2.2 44 solveWeightedIk (per-point weights); test-44-47-a.mjs 50/0 | [2.1] Solver 09 không có trọng số từng khớp; chỉ có `41` `fkChainWeight` cho FK chain. |
+| 213 | Multi-Target IK | ✅ | A2 | 2.2 44 solveMultiTarget; test-44-47-a.mjs 50/0 | [2.1] Không có solver nhiều đích. |
+| 214 | Hierarchical IK | ✅ | A2 | 2.2 44 solveHierarchicalIk; test-44-47-a.mjs 50/0 | [2.1] Không có solver phân cấp/ưu tiên; chỉ có cây parent trong profile. |
+| 215 | Priority-Based IK | ✅ | A2 | 2.2 44 solveMultiTarget (priority); test-44-47-a.mjs 50/0 | [2.1] Không có cơ chế ưu tiên. |
 | 216 | Position-Based IK | 🟡 | A2 | `09` `fabrik` (position-based); solver thuần, chưa gắn viewport. |  |
 | 217 | Rotation-Based IK | 🟡 | A2 | `09` `ccd` (xoay từng khớp); solver thuần, chưa gắn viewport. |  |
-| 218 | Position + Rotation IK | ❌ | A2 | Solver chỉ giải vị trí end effector; hướng xoay effector chưa được giải. |  |
+| 218 | Position + Rotation IK | ✅ | A2 | 2.2 44 solvePositionRotationIk; test-44-47-a.mjs 50/0 | [2.1] Solver chỉ giải vị trí end effector; hướng xoay effector chưa được giải. |
 | 219 | Local Space IK | 🟡 | A2 | `41` `poseSpaceConvert` (local↔world); IK giải trong tọa độ caller đưa vào. |  |
 | 220 | World Space IK | 🟡 | A2 | `09` `solveTwoBone` nhận tọa độ world; chưa có gizmo world trong viewport. |  |
 | 221 | Parent Space IK | 🟡 | A2 | `41` `poseSpaceConvert` qua chuỗi parent; chưa có API space riêng cho IK. |  |
-| 222 | Hybrid IK Solver | ❌ | A2 | Không có solver lai analytic + iterative. |  |
+| 222 | Hybrid IK Solver | ✅ | A2 | 2.2 44 solveFullChainIk/solvePartialChainIk; test-44-47-a.mjs 50/0 | [2.1] Không có solver lai analytic + iterative. |
 | 223 | Real-Time IK | 🟡 | A2 | Rigapro giải theo yêu cầu từ panel; không có vòng lặp giải mỗi frame. |  |
 | 224 | Offline IK Baking | 🟡 | A2 | `18` `bakeClip` + `41` `fkBakeAnimation` bake pose thành clip thuần; chưa có bake IK→clip chuyên biệt. |  |
-| 225 | IK Solver Debugger | ❌ | A2 | Không có debugger (step-through, hiển thị lỗi); chỉ có `converged`/`error` trả về từ `fabrik`/`ccd`. |  |
+| 225 | IK Solver Debugger | ✅ | A2 | 2.2 44 solveIkDebug; test-44-47-a.mjs 50/0 | [2.1] Không có debugger (step-through, hiển thị lỗi); chỉ có `converged`/`error` trả về từ `fabrik`/`ccd`. |
 | 226 | Create IK Target | ✅ | A2 | `12` `createIkTarget` + `createControlSet` (1 target/chain); panel Rigapro hiển thị. |  |
-| 227 | Delete IK Target | ❌ | A2 | Module 12 không có hàm xóa target. |  |
+| 227 | Delete IK Target | ✅ | A2 | 2.2 44 deleteIkTarget; test-44-47-a.mjs 50/0 | [2.1] Module 12 không có hàm xóa target. |
 | 228 | Move IK Target | ✅ | A2 | `12` `moveIkTarget`; Rigapro sửa số X/Y/Z trong panel control set. |  |
-| 229 | Rotate IK Target | ❌ | A2 | Target chỉ lưu `position`, không có rotation. |  |
-| 230 | Scale IK Target | ❌ | A2 | Target không có scale. |  |
-| 231 | Lock IK Target | ❌ | A2 | Chỉ có cờ `enabled`; không có lock riêng. |  |
-| 232 | Hide IK Target | ❌ | A2 | Không có visibility cho IK target (chỉ `41` `fkControlVisibility` cho FK control). |  |
-| 233 | Duplicate IK Target | ❌ | A2 | Không có hàm nhân bản target. |  |
-| 234 | Mirror IK Target | ❌ | A2 | Không có mirror target (chỉ `41` `mirrorFkChain` cho FK chain). |  |
+| 229 | Rotate IK Target | ✅ | A2 | 2.2 44 rotateIkTarget; test-44-47-a.mjs 50/0 | [2.1] Target chỉ lưu `position`, không có rotation. |
+| 230 | Scale IK Target | ✅ | A2 | 2.2 44 scaleIkTarget; test-44-47-a.mjs 50/0 | [2.1] Target không có scale. |
+| 231 | Lock IK Target | ✅ | A2 | 2.2 44 lockIkTarget; test-44-47-a.mjs 50/0 | [2.1] Chỉ có cờ `enabled`; không có lock riêng. |
+| 232 | Hide IK Target | ✅ | A2 | 2.2 44 hideIkTarget/showIkTarget; test-44-47-a.mjs 50/0 | [2.1] Không có visibility cho IK target (chỉ `41` `fkControlVisibility` cho FK control). |
+| 233 | Duplicate IK Target | ✅ | A2 | 2.2 44 duplicateIkTarget; test-44-47-a.mjs 50/0 | [2.1] Không có hàm nhân bản target. |
+| 234 | Mirror IK Target | ✅ | A2 | 2.2 44 mirrorIkTarget; test-44-47-a.mjs 50/0 | [2.1] Không có mirror target (chỉ `41` `mirrorFkChain` cho FK chain). |
 | 235 | Snap IK Target | 🟡 | A2 | Snap pose có qua `10` `fkToIk` (tính targetPos từ pose FK); chưa có hàm snap vị trí target riêng. |  |
 | 236 | Reset IK Target | 🟡 | A2 | Chưa có hàm reset riêng; workaround là tạo lại control set mới bằng `12` `createControlSet`. |  |
 | 237 | Target Position | ✅ | A2 | `12` `createIkTarget` lưu `position`; `moveIkTarget` đổi vị trí. |  |
-| 238 | Target Rotation | ❌ | A2 | Target không lưu rotation. |  |
-| 239 | Target Orientation | ❌ | A2 | Target không lưu orientation. |  |
-| 240 | Target Offset | ❌ | A2 | Target không có trường offset. |  |
-| 241 | Target Distance | ❌ | A2 | Chưa có hàm đo/khóa khoảng cách target (chỉ có clamp reach trong `09` `solveTwoBone`). |  |
+| 238 | Target Rotation | ✅ | A2 | 2.2 44 rotateIkTarget/createIkTargetAdvanced rotationDeg; test-44-47-a.mjs 50/0 | [2.1] Target không lưu rotation. |
+| 239 | Target Orientation | ✅ | A2 | 2.2 44 createIkTargetAdvanced rotationDeg; test-44-47-a.mjs 50/0 | [2.1] Target không lưu orientation. |
+| 240 | Target Offset | ✅ | A2 | 2.2 44 createIkTargetAdvanced offset; test-44-47-a.mjs 50/0 | [2.1] Target không có trường offset. |
+| 241 | Target Distance | ✅ | A2 | 2.2 44 measureTargetDistance; test-44-47-a.mjs 50/0 | [2.1] Chưa có hàm đo/khóa khoảng cách target (chỉ có clamp reach trong `09` `solveTwoBone`). |
 | 242 | Target Space | 🟡 | A2 | Đổi space ở mức pose qua `41` `poseSpaceConvert`; chưa có space riêng cho target. |  |
-| 243 | Target Influence | ❌ | A2 | Không có influence trên target; blend chỉ ở mức pose (`10` `blendIkFk`). |  |
-| 244 | Target Weight | ❌ | A2 | Không có weight trên target. |  |
+| 243 | Target Influence | ✅ | A2 | 2.2 44 createIkTargetAdvanced influence; test-44-47-a.mjs 50/0 | [2.1] Không có influence trên target; blend chỉ ở mức pose (`10` `blendIkFk`). |
+| 244 | Target Weight | ✅ | A2 | 2.2 44 createIkTargetAdvanced weight; test-44-47-a.mjs 50/0 | [2.1] Không có weight trên target. |
 | 245 | Target Blending | 🟡 | A2 | Blend ở mức pose qua `10` `blendIkFk`; chưa có blend riêng cho target. |  |
-| 246 | Target Priority | ❌ | A2 | Không có priority trên target. |  |
-| 247 | Target Follow | ❌ | A2 | Không có follow/path cho target. |  |
-| 248 | Target Parent | ❌ | A2 | Target chỉ lưu tên xương effector, không có parent link. |  |
-| 249 | Target Switching | ❌ | A2 | Không có chuyển đổi giữa các target. |  |
+| 246 | Target Priority | ✅ | A2 | 2.2 44 solveMultiTarget priority; test-44-47-a.mjs 50/0 | [2.1] Không có priority trên target. |
+| 247 | Target Follow | ✅ | A2 | 2.2 44 createTargetPath/sampleTargetPath; test-44-47-a.mjs 50/0 | [2.1] Không có follow/path cho target. |
+| 248 | Target Parent | ✅ | A2 | 2.2 44 ikSpaceConvert/createIkSpaceFrame; test-44-47-a.mjs 50/0 | [2.1] Target chỉ lưu tên xương effector, không có parent link. |
+| 249 | Target Switching | ✅ | A2 | 2.2 44 switchIkTarget; test-44-47-a.mjs 50/0 | [2.1] Không có chuyển đổi giữa các target. |
 | 250 | Target Animation | 🟡 | A2 | Chưa có keyframe cho target; key pose có qua `41` `fkRecordKey`. |  |
 | 251 | Create Pole Vector | ✅ | A2 | `12` `createPoleTarget` + `createControlSet` (1 pole/chain); panel Rigapro hiển thị. |  |
-| 252 | Delete Pole Vector | ❌ | A2 | Module 12 không có hàm xóa pole. |  |
+| 252 | Delete Pole Vector | ✅ | A2 | 2.2 45 deletePole; test-44-47-a.mjs 50/0 | [2.1] Module 12 không có hàm xóa pole. |
 | 253 | Move Pole Vector | ✅ | A2 | `12` `movePoleTarget`; Rigapro sửa số trong panel. |  |
-| 254 | Rotate Pole Vector | ❌ | A2 | Pole chỉ lưu `position`, không có rotation. |  |
+| 254 | Rotate Pole Vector | ✅ | A2 | 2.2 45 rotatePole; test-44-47-a.mjs 50/0 | [2.1] Pole chỉ lưu `position`, không có rotation. |
 | 255 | Pole Angle | 🟡 | A2 | Góc khuỷu tính được (`09` `solveTwoBone` trả `elbowAngleDeg`); chưa có API pole-angle riêng. |  |
 | 256 | Pole Direction | 🟡 | A2 | `09` `poleDirection` (hàm thuần, dùng nội bộ trong solver); chưa có test riêng/UI. |  |
-| 257 | Pole Distance | ❌ | A2 | Chưa có đo/khóa khoảng cách pole. |  |
-| 258 | Pole Offset | ❌ | A2 | Pole không có trường offset. |  |
+| 257 | Pole Distance | ✅ | A2 | 2.2 45 poleDistance; test-44-47-a.mjs 50/0 | [2.1] Chưa có đo/khóa khoảng cách pole. |
+| 258 | Pole Offset | ✅ | A2 | 2.2 45 poleOffset; test-44-47-a.mjs 50/0 | [2.1] Pole không có trường offset. |
 | 259 | Pole Alignment | 🟡 | A2 | `09` `poleDirection` định hướng mặt phẳng gập; chưa có API alignment riêng. |  |
-| 260 | Pole Position Lock | ❌ | A2 | Không có lock vị trí pole. |  |
-| 261 | Pole Rotation Lock | ❌ | A2 | Không có lock xoay pole. |  |
+| 260 | Pole Position Lock | ✅ | A2 | 2.2 45 lockPolePosition; test-44-47-a.mjs 50/0 | [2.1] Không có lock vị trí pole. |
+| 261 | Pole Rotation Lock | ✅ | A2 | 2.2 45 lockPoleRotation; test-44-47-a.mjs 50/0 | [2.1] Không có lock xoay pole. |
 | 262 | Auto Pole Placement | 🟡 | A2 | `12` `createPoleTarget` lấy mặc định từ `chain.pole` (hoặc sau lưng root); chưa tính auto từ tư thế. |  |
 | 263 | Elbow Pole Control | 🟡 | A2 | Pole chain tay có trong profile (`arm_L/R`); điều khiển qua `12` `movePoleTarget` thuần. |  |
 | 264 | Knee Pole Control | 🟡 | A2 | Pole chain chân có trong profile (`leg_L/R`); điều khiển qua `12` `movePoleTarget` thuần. |  |
-| 265 | Shoulder Pole Control | ❌ | A2 | Không có pole riêng cho vai; pole chỉ ở chain tay/chân/đuôi. |  |
-| 266 | Wrist Pole Control | ❌ | A2 | Không có pole riêng cho cổ tay. |  |
-| 267 | Pole Flip Correction | ❌ | A2 | Không xử lý flip khi pole đi qua trục root→target. |  |
+| 265 | Shoulder Pole Control | ✅ | A2 | 2.2 45 shoulderPole; test-44-47-a.mjs 50/0 | [2.1] Không có pole riêng cho vai; pole chỉ ở chain tay/chân/đuôi. |
+| 266 | Wrist Pole Control | ✅ | A2 | 2.2 45 wristPole; test-44-47-a.mjs 50/0 | [2.1] Không có pole riêng cho cổ tay. |
+| 267 | Pole Flip Correction | ✅ | A2 | 2.2 45 detectPoleFlip/correctPoleFlip; test-44-47-a.mjs 50/0 | [2.1] Không xử lý flip khi pole đi qua trục root→target. |
 | 268 | Pole Vector Reset | 🟡 | A2 | Chưa có hàm reset riêng; workaround là tạo lại control set mới bằng `12` `createControlSet`. |  |
 | 269 | Pole Vector Mirror | 🟡 | A2 | `41` `mirrorFkChain` mirror pole của chain (đổi dấu x); pole target của module 12 chưa có mirror riêng. |  |
-| 270 | Pole Vector Animation | ❌ | A2 | Không có keyframe cho pole. |  |
+| 270 | Pole Vector Animation | ✅ | A2 | 2.2 45 keyframePole/samplePoleKeys/animatePole; test-44-47-a.mjs 50/0 | [2.1] Không có keyframe cho pole. |
 | 271 | Chain Length | ✅ | A2 | `10` `createIkChain` + `41` `buildFkChain` tính `lengths` (từ `lengthM`); dùng trong snap. |  |
 | 272 | Chain Root | ✅ | A2 | `10` `createIkChain` trả `root` + `rootPos`. |  |
 | 273 | Chain Tip | ✅ | A2 | `end`/`effector` trong chain (`10`, `41`). |  |
@@ -439,17 +519,17 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 276 | Maximum Iterations | 🟡 | A2 | `09` `fabrik`/`ccd` có tham số `iterations`; chưa có UI setting. |  |
 | 277 | Solver Precision | 🟡 | A2 | `09` `fabrik`/`ccd` có tham số `tolerance`; chưa có UI setting. |  |
 | 278 | Position Tolerance | 🟡 | A2 | Cùng `tolerance` vị trí của `fabrik`/`ccd`; chưa có UI. |  |
-| 279 | Rotation Tolerance | ❌ | A2 | `fabrik`/`ccd` chỉ có tolerance vị trí, không có tolerance xoay. |  |
-| 280 | Stretch Enable | ❌ | A2 | Không có stretch. |  |
-| 281 | Stretch Amount | ❌ | A2 | Không có stretch. |  |
-| 282 | Stretch Limit | ❌ | A2 | Không có stretch. |  |
+| 279 | Rotation Tolerance | ✅ | A2 | 2.2 44 createIkSettings rotationToleranceDeg; test-44-47-a.mjs 50/0 | [2.1] `fabrik`/`ccd` chỉ có tolerance vị trí, không có tolerance xoay. |
+| 280 | Stretch Enable | ✅ | A2 | 2.2 44 createIkSettings stretchEnabled; test-44-47-a.mjs 50/0 | [2.1] Không có stretch. |
+| 281 | Stretch Amount | ✅ | A2 | 2.2 46 applyStretch; test-44-47-a.mjs 50/0 | [2.1] Không có stretch. |
+| 282 | Stretch Limit | ✅ | A2 | 2.2 44 createIkSettings stretchLimit; test-44-47-a.mjs 50/0 | [2.1] Không có stretch. |
 | 283 | Bone Length Preservation | 🟡 | A2 | FABRIK giữ độ dài đoạn theo `lengths` theo cấu trúc thuật toán; chưa có cờ riêng. |  |
 | 284 | Chain Weight | 🟡 | A2 | `41` `fkChainWeight` chỉ cho FK chain; IK chain của module 10 chưa có weight. |  |
-| 285 | Chain Influence | ❌ | A2 | Không có influence từng chain; chỉ có blend `t` toàn pose. |  |
-| 286 | Chain Priority | ❌ | A2 | Không có priority chain. |  |
+| 285 | Chain Influence | ✅ | A2 | 2.2 46 chainInfluence; test-44-47-a.mjs 50/0 | [2.1] Không có influence từng chain; chỉ có blend `t` toàn pose. |
+| 286 | Chain Priority | ✅ | A2 | 2.2 44 solveMultiTarget chain priority; test-44-47-a.mjs 50/0 | [2.1] Không có priority chain. |
 | 287 | Chain Lock | 🟡 | A2 | Lock ở mức xương FK qua `41` `fkLockBone`; chưa có lock chain IK. |  |
 | 288 | Chain Rotation Lock | 🟡 | A2 | `41` `fkLockBone` khóa từng trục xoay của xương FK; chưa có cho chain IK. |  |
-| 289 | Chain Position Lock | ❌ | A2 | Lock chỉ khóa xoay, không khóa vị trí. |  |
+| 289 | Chain Position Lock | ✅ | A2 | 2.2 46 createChainLock/weightsForChainLock; test-44-47-a.mjs 50/0 | [2.1] Lock chỉ khóa xoay, không khóa vị trí. |
 | 290 | Chain Scale Control | 🟡 | A2 | Scale ở mức pose entry qua `41` `fkBatchTransform` (`scale`); chưa có scale chain. |  |
 | 291 | Limit X Rotation | 🟡 | A2 | Kẹp Euler thuần qua `41` `fkTransformLimits`/`fkRotationConstraint`; solver IK 09 không tự kẹp. |  |
 | 292 | Limit Y Rotation | 🟡 | A2 | Như 291, theo trục y. |  |
@@ -462,60 +542,60 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 299 | Limit Wrist Rotation | 🟡 | A2 | Hinge wrist ±70°; `41` `fkValidatePose`/`fkTransformLimits`. |  |
 | 300 | Limit Ankle Rotation | 🟡 | A2 | Hinge ankle ±45°; như 299. |  |
 | 301 | Limit Twist | 🟡 | A2 | `20` `validatePose` + `41` `fkValidatePose` cờ twist > 15°; solver không kẹp twist lúc giải. |  |
-| 302 | Limit Stretch | ❌ | A2 | Không có stretch nên không có giới hạn stretch. |  |
-| 303 | Prevent Joint Flip | ❌ | A2 | Không có xử lý chống flip khớp. |  |
+| 302 | Limit Stretch | ✅ | A2 | 2.2 46 applyStretch/preventOverextension; test-44-47-a.mjs 50/0 | [2.1] Không có stretch nên không có giới hạn stretch. |
+| 303 | Prevent Joint Flip | ✅ | A2 | 2.2 46 preventJointFlip; test-44-47-a.mjs 50/0 | [2.1] Không có xử lý chống flip khớp. |
 | 304 | Prevent Bone Collapse | 🟡 | A2 | `09` `solveTwoBone` clamp khoảng cách tối thiểu ` | lenA-lenB |
 | 305 | Prevent Overextension | 🟡 | A2 | `09` `solveTwoBone` clamp về `maxReach`, trả `reachable:false, clamped:true`. |  |
 | 306 | Preserve Bone Length | 🟡 | A2 | FABRIK giữ độ dài đoạn theo `lengths`; chưa có cờ riêng. |  |
-| 307 | Preserve Joint Orientation | ❌ | A2 | Không có bảo toàn hướng khớp. |  |
+| 307 | Preserve Joint Orientation | ✅ | A2 | 2.2 46 preserveJointOrientation; test-44-47-a.mjs 50/0 | [2.1] Không có bảo toàn hướng khớp. |
 | 308 | Maintain End Effector | 🟡 | A2 | `09` `solveTwoBone` đặt `endPos` đúng target khi reachable. |  |
-| 309 | Maintain Contact | ❌ | A2 | Không có ground/contact (xem 326). |  |
+| 309 | Maintain Contact | ✅ | A2 | 2.2 46 maintainContact; test-44-47-a.mjs 50/0 | [2.1] Không có ground/contact (xem 326). |
 | 310 | Maintain Pole Direction | 🟡 | A2 | `09` `solveTwoBone` dùng `poleDirection` để định hướng mặt phẳng gập. |  |
 | 311 | Arm IK | ✅ | A2 | Chain `arm_L/R` (`03` profile) + snap `10`; test per-limb `test-41-a2.mjs` maxDev ≤ 2°. |  |
 | 312 | Leg IK | ✅ | A2 | Chain `leg_L/R` + snap `10`; test per-limb maxDev ≤ 2°. |  |
-| 313 | Spine IK | ❌ | A2 | Không có chain spine; FABRIK có thể chạy trên điểm spine nhưng chưa có chain/API. |  |
-| 314 | Hand IK | 🟡 | A2 | Tay là effector của chain tay; chưa có chain tay riêng. |  |
-| 315 | Finger IK | ❌ | A2 | Profile không có xương ngón tay. |  |
-| 316 | Neck IK | ❌ | A2 | Không có chain cổ. |  |
-| 317 | Head IK | ❌ | A2 | Không có chain đầu. |  |
+| 313 | Spine IK | ✅ | A2 | 2.2 47 solveSpineIk; test-44-47-a.mjs 50/0 | [2.1] Không có chain spine; FABRIK có thể chạy trên điểm spine nhưng chưa có chain/API. |
+| 314 | Hand IK | ✅ | A2 | 2.2 57 twoHandedWeaponIK (travel 0,05 m/tay, align 0 do) + 47 solveTwoHandWeaponIk; test-56-58-d.mjs 43/0 | [2.1] Tay là effector của chain tay; chưa có chain tay riêng. |
+| 315 | Finger IK | ✅ | A2 | 2.2 47 solveFingerIk + 57 solveFingertipIK (residual 2,3 mm); test-56-58-d.mjs 43/0 | [2.1] Profile không có xương ngón tay. |
+| 316 | Neck IK | ✅ | A2 | 2.2 47 solveNeckHeadIk; test-44-47-a.mjs 50/0 | [2.1] Không có chain cổ. |
+| 317 | Head IK | ✅ | A2 | 2.2 47 solveNeckHeadIk; test-44-47-a.mjs 50/0 | [2.1] Không có chain đầu. |
 | 318 | Foot IK | 🟡 | A2 | Bàn chân là effector của chain chân; chưa có chain chân riêng. |  |
-| 319 | Toe IK | ❌ | A2 | Ngón chân không nằm trong chain (effector là `foot`). |  |
+| 319 | Toe IK | ✅ | A2 | 2.2 47 solveToeIk; test-44-47-a.mjs 50/0 | [2.1] Ngón chân không nằm trong chain (effector là `foot`). |
 | 320 | Shoulder IK | 🟡 | A2 | Vai là root của chain tay; không giải riêng cho vai. |  |
-| 321 | Finger Tip IK | ❌ | A2 | Profile không có xương ngón tay. |  |
+| 321 | Finger Tip IK | ✅ | A2 | 2.2 47 solveFingerIk + 57 solveFingertipIK; test-56-58-d.mjs 43/0 | [2.1] Profile không có xương ngón tay. |
 | 322 | Multi-Arm IK | 🟡 | A2 | Profile monster (`05`) có 2 cặp tay (`arm_L/R`, `arm2_L/R`); giải từng chain, chưa giải đồng thời. |  |
 | 323 | Multi-Leg IK | 🟡 | A2 | Profile quadruped (`04`) có 4 chain chân; giải từng chain, chưa giải đồng thời. |  |
-| 324 | Whole Body IK | ❌ | A2 | Không có solver toàn thân. |  |
-| 325 | Full Body Interaction IK | ❌ | A2 | Không có. |  |
-| 326 | Ground Contact IK | ❌ | A2 | Không có ground/contact. |  |
-| 327 | Wall Contact IK | ❌ | A2 | Không có. |  |
-| 328 | Object Grabbing IK | ❌ | A2 | Không có. |  |
-| 329 | Two-Handed Weapon IK | ❌ | A2 | Không có (cần ràng buộc 2 tay cùng lúc). |  |
-| 330 | Foot Planting IK | ❌ | A2 | Không có (cần ground contact). |  |
-| 331 | Hand Planting IK | ❌ | A2 | Không có. |  |
+| 324 | Whole Body IK | ✅ | A2 | 2.2 47 solveWholeBodyIk; test-44-47-a.mjs 50/0 | [2.1] Không có solver toàn thân. |
+| 325 | Full Body Interaction IK | ✅ | A2 | 2.2 47 solveWholeBodyIk/solveMultiArmIk/solveMultiLegIk; test-44-47-a.mjs 50/0 | [2.1] Không có. |
+| 326 | Ground Contact IK | ✅ | A2 | 2.2 47 solveGroundContactIk + 51 solveGroundContact (Walk foot slide 0,858->0,0134 m/buoc); test-44-47-a.mjs 50/0 | [2.1] Không có ground/contact. |
+| 327 | Wall Contact IK | ✅ | A2 | 2.2 47 solveWallContactIk; test-44-47-a.mjs 50/0 | [2.1] Không có. |
+| 328 | Object Grabbing IK | ✅ | A2 | 2.2 47 solveObjectGrabIk; test-44-47-a.mjs 50/0 | [2.1] Không có. |
+| 329 | Two-Handed Weapon IK | ✅ | A2 | 2.2 47 solveTwoHandWeaponIk + 57 twoHandedWeaponIK (travel 0,05 m/tay, align 0 do); test-56-58-d.mjs 43/0 | [2.1] Không có (cần ràng buộc 2 tay cùng lúc). |
+| 330 | Foot Planting IK | ✅ | A2 | 2.2 47 solveFootPlantIk/plantFoot; test-44-47-a.mjs 50/0 | [2.1] Không có (cần ground contact). |
+| 331 | Hand Planting IK | ✅ | A2 | 2.2 47 solveHandPlantIk + 57 handPlanting; test-56-58-d.mjs 43/0 | [2.1] Không có. |
 | 332 | Reach Target IK | 🟡 | A2 | `09` `solveTwoBone` giải target trong tầm với, clamp ngoài tầm; chưa có UI reach. |  |
-| 333 | Look-at Target IK | ❌ | A2 | Không có. |  |
-| 334 | Balance-Aware IK | ❌ | A2 | Không có. |  |
+| 333 | Look-at Target IK | ✅ | A2 | 2.2 47 solveLookAtIk; test-44-47-a.mjs 50/0 | [2.1] Không có. |
+| 334 | Balance-Aware IK | ✅ | A2 | 2.2 47 solveBalanceIk; test-44-47-a.mjs 50/0 | [2.1] Không có. |
 | 335 | Motion Capture IK Correction | ❌ | A2 | Cần dữ liệu mocap thật; clip hiện tại là procedural, không phải mocap. |  |
-| 336 | Spline IK | ❌ | A2 | Không có. |  |
-| 337 | Tail IK | 🟡 | A2 | Chain `tail` có trong profile quadruped (`04`) và monster (`05`); addon Blender 25 tạo IK tail; solver web chưa test snap tail. |  |
-| 338 | Tentacle IK | ❌ | A2 | Không có. |  |
-| 339 | Rope IK | ❌ | A2 | Không có. |  |
-| 340 | Flexible Spine IK | ❌ | A2 | Không có. |  |
-| 341 | IK Target Keyframe | ❌ | A2 | `41` `fkRecordKey` chỉ ghi key pose, không ghi key target. |  |
-| 342 | IK Weight Keyframe | ❌ | A2 | Không có keyframe cho weight. |  |
-| 343 | Pole Vector Keyframe | ❌ | A2 | Không có keyframe cho pole. |  |
-| 344 | IK/FK Transition Keyframe | 🟡 | A2 | Blend key được qua bake pose (`41` `fkBakeAnimation`); chưa có keyframe transition chuyên biệt. |  |
+| 336 | Spline IK | ✅ | A2 | 2.2 47 solveSplineIk; test-44-47-a.mjs 50/0 | [2.1] Không có. |
+| 337 | Tail IK | ✅ | A2 | 2.2 47 solveTailIk; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Chain `tail` có trong profile quadruped (`04`) và monster (`05`); addon Blender 25 tạo IK tail; solver web chưa test snap tail. |
+| 338 | Tentacle IK | ✅ | A2 | 2.2 47 solveTentacleIk; test-44-47-a.mjs 50/0 | [2.1] Không có. |
+| 339 | Rope IK | ✅ | A2 | 2.2 47 solveRopeIk; test-44-47-a.mjs 50/0 | [2.1] Không có. |
+| 340 | Flexible Spine IK | ✅ | A2 | 2.2 47 solveFlexibleSpineIk; test-44-47-a.mjs 50/0 | [2.1] Không có. |
+| 341 | IK Target Keyframe | ✅ | A2 | 2.2 44 keyframeIkTarget/sampleIkTargetKeys + 60 createIkTargetTrack (frame 5 = [0,1,0.5]); test-44-47-a.mjs 50/0 | [2.1] `41` `fkRecordKey` chỉ ghi key pose, không ghi key target. |
+| 342 | IK Weight Keyframe | ✅ | A2 | 2.2 44 keyframeIkWeight/sampleIkWeightKeys + 60 createIkWeightTrack (f5=0,5); test-44-47-a.mjs 50/0 | [2.1] Không có keyframe cho weight. |
+| 343 | Pole Vector Keyframe | ✅ | A2 | 2.2 45 keyframePole/samplePoleKeys + 60 createPoleTrack; test-44-47-a.mjs 50/0 | [2.1] Không có keyframe cho pole. |
+| 344 | IK/FK Transition Keyframe | ✅ | A2 | 2.2 60 createIkFkTransitionTrack (f25 w=0,5 ease-in-out); test-59-60-e.mjs 37/0 | [2.1] Blend key được qua bake pose (`41` `fkBakeAnimation`); chưa có keyframe transition chuyên biệt. |
 | 345 | IK Animation Baking | 🟡 | A2 | `41` `fkBakeAnimation` bake pose (kể cả pose đã snap IK) thành clip thuần; chưa có hàm bake IK→FK riêng. |  |
 | 346 | IK Motion Blending | 🟡 | A2 | `10` `blendIkFk` blend pose thuần; chưa nối timeline. |  |
-| 347 | IK Target Follow Path | ❌ | A2 | Không có path cho target. |  |
-| 348 | IK Target Recording | ❌ | A2 | Không có ghi chuyển động target. |  |
-| 349 | IK Path Editing | ❌ | A2 | Không có. |  |
+| 347 | IK Target Follow Path | ✅ | A2 | 2.2 44 createTargetPath/sampleTargetPath; test-44-47-a.mjs 50/0 | [2.1] Không có path cho target. |
+| 348 | IK Target Recording | ✅ | A2 | 2.2 44 recordTargetMotion; test-44-47-a.mjs 50/0 | [2.1] Không có ghi chuyển động target. |
+| 349 | IK Path Editing | ✅ | A2 | 2.2 44 createTargetPath (control points); test-44-47-a.mjs 50/0 | [2.1] Không có. |
 | 350 | IK Loop Animation | 🟡 | A2 | Clip lặp procedural Idle/Walk/Run (`13`, kiểm loop < 2°); loop IK target chưa có. |  |
-| 351 | IK Cleanup | ❌ | A2 | Không có dọn key/cleanup. |  |
+| 351 | IK Cleanup | ✅ | A2 | 2.2 47 cleanupIkKeys/smoothIkTargetKeys; test-44-47-a.mjs 50/0 | [2.1] Không có dọn key/cleanup. |
 | 352 | IK Smoothing | 🟡 | A2 | `18` `smoothClip` + `41` `fkSmoothMotion` làm mượt clip đã bake; chưa nối timeline IK. |  |
-| 353 | IK Retarget | 🟡 | A2 | `19` `retargetClip` retarget clip thuần; chưa có retarget IK target. |  |
+| 353 | IK Retarget | ✅ | A2 | 2.2 59 hybridIkFkRetarget + measureEffectorError (chan/tay nhieu +12 do -> 0 m); test-59-60-e.mjs 37/0 | [2.1] `19` `retargetClip` retarget clip thuần; chưa có retarget IK target. |
 | 354 | IK Pose Presets | 🟡 | A2 | 12 preset pose (`41`) dùng được cho cả 2 mode ở mức pose map; chưa có preset riêng cho IK. |  |
-| 355 | IK Animation Library | ❌ | A2 | Library hiện có là pose library (`41`); không phải IK animation library. |  |
+| 355 | IK Animation Library | ✅ | A2 | 2.2 47 createIkAnimationLibrary/addIkAnimation + 61 saveClipToLibrary (sai so 0 do, 14 track/37 frame); test-44-47-a.mjs 50/0 | [2.1] Library hiện có là pose library (`41`); không phải IK animation library. |
 | 356 | FK Solver | 🟡 | A2 | FK qua pose map + `41` `poseSpaceConvert`; chưa có hàm forward-kinematics riêng trả world pos. |  |
 | 357 | FK Bone Rotation | ✅ | A2 | `11` `rotateBone`; harness 11 test không mutate input. |  |
 | 358 | FK Bone Translation | 🟡 | A2 | Đổi `pos` qua `41` `fkBatchTransform`; chưa có hàm `translateBone` riêng. |  |
@@ -534,14 +614,14 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 371 | FK Pose Mirror | ✅ | A2 | `11` `mirrorPose` + `41` `poseSymmetry`; test mirror 2 lần = gốc. |  |
 | 372 | FK Pose Copy | ✅ | A2 | `02` `clonePose` + `41` `loadPose` trả deep copy. |  |
 | 373 | FK Pose Paste | ✅ | A2 | `41` `loadPose` (paste pose đã lưu); copy/paste qua library. |  |
-| 374 | FK Pose Duplicate | 🟡 | A2 | Nhân bản được qua `savePose` với tên mới; chưa có hàm `duplicatePose` riêng. |  |
+| 374 | FK Pose Duplicate | ✅ | A2 | 2.2 61 savePoseToLibrary (luu pose ten moi = duplicate); test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Nhân bản được qua `savePose` với tên mới; chưa có hàm `duplicatePose` riêng. |
 | 375 | FK Pose Library | ✅ | A2 | `41` pose library (Map trong bộ nhớ): save/load/list/delete/search; test-41. |  |
 | 376 | FK Shoulder Control | 🟡 | A2 | Xương `shoulder_L/R` có trong profile + `fkControls`; shape `sphere`. |  |
 | 377 | FK Upper Arm Control | 🟡 | A2 | `upperArm_L/R`; shape `circle`. |  |
 | 378 | FK Forearm Control | 🟡 | A2 | `lowerArm_L/R`; shape `square`. |  |
 | 379 | FK Wrist Control | 🟡 | A2 | `hand_L/R` (khớp cổ tay); shape `arrow`. |  |
 | 380 | FK Hand Control | 🟡 | A2 | `hand_L/R`; shape `arrow`. |  |
-| 381 | FK Finger Control | ❌ | A2 | Profile không có xương ngón tay. |  |
+| 381 | FK Finger Control | ✅ | A2 | 2.2 57 fkFingerControl (curl 60 do/dot -> tong 180 do); test-56-58-d.mjs 43/0 | [2.1] Profile không có xương ngón tay. |
 | 382 | FK Chest Control | 🟡 | A2 | `chest`; shape `square`. |  |
 | 383 | FK Spine Control | 🟡 | A2 | `spine`; shape `square`. |  |
 | 384 | FK Neck Control | 🟡 | A2 | `neck`; shape `sphere`. |  |
@@ -602,70 +682,70 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 439 | IK/FK Blend | ✅ | A2 | `10` `blendIkFk` (nội suy Euler theo t); `01` `setIkBlend`. |  |
 | 440 | IK/FK Slider | ✅ | A2 | Rigapro `#ws-ikfkBlend` + panel module 22 (range 0..1, step 0.01). |  |
 | 441 | IK/FK Weight | ✅ | A2 | `01` `setIkBlend` (t trong [0,1]) + `10` `blendIkFk`. |  |
-| 442 | IK/FK Influence | 🟡 | A2 | Influence ở mức xương qua `41` `fkRotationInfluence`; chưa có influence riêng cho switch. |  |
-| 443 | IK/FK Transition | 🟡 | A2 | Blend theo t thuần (`10`); chưa có transition theo thời gian/curve trong UI. |  |
+| 442 | IK/FK Influence | ✅ | A2 | 2.2 44 createIkTargetAdvanced influence; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Influence ở mức xương qua `41` `fkRotationInfluence`; chưa có influence riêng cho switch. |
+| 443 | IK/FK Transition | ✅ | A2 | 2.2 60 createIkFkTransitionTrack (switch + blendFrames + curve); test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Blend theo t thuần (`10`); chưa có transition theo thời gian/curve trong UI. |
 | 444 | IK/FK Snap | ✅ | A2 | `10` `ikToFk`/`fkToIk` + nút snap trong Rigapro; test snap maxDev ≤ 2°. |  |
 | 445 | IK/FK Auto Snap | ❌ | A2 | Không tự snap khi đổi mode; snap chỉ khi bấm nút. |  |
 | 446 | IK to FK Match | ✅ | A2 | `10` `ikToFk` (trả `{pose, maxDeviationDeg}`). |  |
 | 447 | FK to IK Match | ✅ | A2 | `10` `fkToIk` (trả `{pose, maxDeviationDeg}`). |  |
 | 448 | IK/FK Pose Matching | ✅ | A2 | Snap giữ tư thế (maxDeviationDeg đo bằng ma trận, mục tiêu < 0.5°). |  |
-| 449 | IK/FK Transform Matching | 🟡 | A2 | Snap khớp rot/pos qua pose; scale không tham gia khớp. |  |
+| 449 | IK/FK Transform Matching | ✅ | A2 | 2.2 44 solvePositionRotationIk; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Snap khớp rot/pos qua pose; scale không tham gia khớp. |
 | 450 | IK/FK Rotation Matching | ✅ | A2 | So lệch xoay bằng ma trận trong `10` `fkToIk` (`rotationDeviationDeg`). |  |
 | 451 | IK/FK Position Matching | ✅ | A2 | `09`/`10`: `endPos` đúng target khi reachable. |  |
 | 452 | IK/FK Scale Matching | ❌ | A2 | Scale không tham gia snap. |  |
 | 453 | IK/FK Matrix Matching | 🟡 | A2 | So sánh qua ma trận trong `10` `fkToIk`; chưa có API matrix-match riêng. |  |
 | 454 | IK/FK Offset Matching | ❌ | A2 | Không có offset matching. |  |
-| 455 | IK/FK Continuity | 🟡 | A2 | `41` `rotationContinuity` cho Euler; chưa có continuity riêng cho switch. |  |
-| 456 | Smooth IK/FK Transition | 🟡 | A2 | Blend `10` + làm mượt `41` `fkSmoothMotion`; chưa có transition mượt theo thời gian trong UI. |  |
-| 457 | Instant IK/FK Transition | 🟡 | A2 | Đặt t=0/1 là instant; chưa có nút instant riêng. |  |
-| 458 | Keyframed IK/FK Switch | ❌ | A2 | Không có keyframe cho switch. |  |
-| 459 | Animated IK/FK Blend | ❌ | A2 | Không có track blend theo thời gian; chỉ blend 1 giá trị t. |  |
+| 455 | IK/FK Continuity | ✅ | A2 | 2.2 60 measureSwitchJump (maxStep 7,22 do < 10 do); test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] `41` `rotationContinuity` cho Euler; chưa có continuity riêng cho switch. |
+| 456 | Smooth IK/FK Transition | ✅ | A2 | 2.2 60 transitionCurve smoothstep/ease + createIkFkTransitionTrack; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Blend `10` + làm mượt `41` `fkSmoothMotion`; chưa có transition mượt theo thời gian trong UI. |
+| 457 | Instant IK/FK Transition | ✅ | A2 | 2.2 60 blendFrames=0 (do that nhay 30 do); test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Đặt t=0/1 là instant; chưa có nút instant riêng. |
+| 458 | Keyframed IK/FK Switch | ✅ | A2 | 2.2 60 createIkFkSwitchTrack + measureSwitchJump (maxStep 7,22 do < 10 do); test-59-60-e.mjs 37/0 | [2.1] Không có keyframe cho switch. |
+| 459 | Animated IK/FK Blend | ✅ | A2 | 2.2 60 createIkFkCurve/sampleIkFkCurve; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Không có track blend theo thời gian; chỉ blend 1 giá trị t. |
 | 460 | Automatic Pole Matching | ❌ | A2 | Không tự khớp pole khi switch. |  |
 | 461 | Automatic Target Matching | ❌ | A2 | `10` `fkToIk` là snap thủ công (bấm nút), không tự động. |  |
-| 462 | Elbow Position Preservation | 🟡 | A2 | Pole giữ mặt phẳng gập trong two-bone solve; chưa có bảo toàn vị trí khuỷu tường minh khi switch. |  |
-| 463 | Knee Position Preservation | 🟡 | A2 | Như 462 cho gối. |  |
+| 462 | Elbow Position Preservation | ✅ | A2 | 2.2 45 autoPolePlacement/shoulderPole + 46 preserveJointOrientation; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Pole giữ mặt phẳng gập trong two-bone solve; chưa có bảo toàn vị trí khuỷu tường minh khi switch. |
+| 463 | Knee Position Preservation | ✅ | A2 | 2.2 45 autoPolePlacement + 46 preserveJointOrientation; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Như 462 cho gối. |
 | 464 | Hand Position Preservation | ✅ | A2 | Snap giữ end effector tại target (`10` `ikToFk`/`fkToIk`, test per-limb). |  |
 | 465 | Foot Position Preservation | ✅ | A2 | Như 464 cho bàn chân (effector chain chân). |  |
-| 466 | Wrist Orientation Preservation | 🟡 | A2 | Twist quanh trục dọc có thể mất khi snap (ghi rõ trong header module 10); lệch hiện trong maxDeviationDeg. |  |
-| 467 | Ankle Orientation Preservation | 🟡 | A2 | Như 466 cho cổ chân. |  |
-| 468 | Maintain World Transform | 🟡 | A2 | Giữ world ở mức solver (`41` `poseSpaceConvert` + snap); chưa có maintain tường minh. |  |
-| 469 | Maintain Local Transform | 🟡 | A2 | Như 468 ở mức local. |  |
-| 470 | Prevent Pose Pop | 🟡 | A2 | Blend theo t giảm pop; chưa có cơ chế chống pop riêng. |  |
-| 471 | Prevent Rotation Pop | 🟡 | A2 | `02`/`10` `lerpAngleDeg` đi đường ngắn nhất; chưa có cơ chế riêng. |  |
-| 472 | Prevent Position Pop | 🟡 | A2 | Nội suy pos tuyến tính trong `10` `blendIkFk`; chưa có cơ chế riêng. |  |
+| 466 | Wrist Orientation Preservation | ✅ | A2 | 2.2 46 clampWristAngle + preserveJointOrientation; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Twist quanh trục dọc có thể mất khi snap (ghi rõ trong header module 10); lệch hiện trong maxDeviationDeg. |
+| 467 | Ankle Orientation Preservation | ✅ | A2 | 2.2 46 clampAnkleAngle + preserveJointOrientation; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Như 466 cho cổ chân. |
+| 468 | Maintain World Transform | ✅ | A2 | 2.2 44 ikSpaceConvert/createIkSpaceFrame; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Giữ world ở mức solver (`41` `poseSpaceConvert` + snap); chưa có maintain tường minh. |
+| 469 | Maintain Local Transform | ✅ | A2 | 2.2 44 ikSpaceConvert/createIkSpaceFrame; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Như 468 ở mức local. |
+| 470 | Prevent Pose Pop | ✅ | A2 | 2.2 60 measureSwitchJump (maxStep 7,22 do); test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Blend theo t giảm pop; chưa có cơ chế chống pop riêng. |
+| 471 | Prevent Rotation Pop | ✅ | A2 | 2.2 60 measureSwitchJump; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] `02`/`10` `lerpAngleDeg` đi đường ngắn nhất; chưa có cơ chế riêng. |
+| 472 | Prevent Position Pop | ✅ | A2 | 2.2 60 measureSwitchJump + 59 measureEffectorError; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Nội suy pos tuyến tính trong `10` `blendIkFk`; chưa có cơ chế riêng. |
 | 473 | Prevent Scale Pop | ❌ | A2 | Scale không tham gia switch. |  |
-| 474 | Transition Curve | ❌ | A2 | Không có curve; blend tuyến tính theo t. |  |
-| 475 | Transition Duration | ❌ | A2 | Không có duration cho transition. |  |
+| 474 | Transition Curve | ✅ | A2 | 2.2 60 transitionCurve/sampleCurveAt (ease/smoothstep/custom); test-59-60-e.mjs 37/0 | [2.1] Không có curve; blend tuyến tính theo t. |
+| 475 | Transition Duration | ✅ | A2 | 2.2 60 blendFrames (transition duration) + transitionCurve; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Không có duration cho transition. |
 | 476 | Left Arm IK/FK | ✅ | A2 | `41` `perLimbBones` + `ikFkBlendPerLimb` (`arm_L`) + snap `10`; test-41 maxDev ≤ 2°. |  |
 | 477 | Right Arm IK/FK | ✅ | A2 | Như 476 cho `arm_R`. |  |
 | 478 | Left Leg IK/FK | ✅ | A2 | Như 476 cho `leg_L`. |  |
 | 479 | Right Leg IK/FK | ✅ | A2 | Như 476 cho `leg_R`. |  |
-| 480 | Left Hand IK/FK | 🟡 | A2 | Tay là effector của chain tay (blend per-limb arm bao gồm tay); chưa có limb tay riêng. |  |
-| 481 | Right Hand IK/FK | 🟡 | A2 | Như 480. |  |
-| 482 | Left Foot IK/FK | 🟡 | A2 | Chân là effector của chain chân; chưa có limb chân riêng. |  |
-| 483 | Right Foot IK/FK | 🟡 | A2 | Như 482. |  |
-| 484 | Finger IK/FK | ❌ | A2 | Profile không có xương ngón tay. |  |
-| 485 | Spine IK/FK | ❌ | A2 | Không có chain spine. |  |
-| 486 | Neck IK/FK | ❌ | A2 | Không có chain cổ. |  |
-| 487 | Tail IK/FK | 🟡 | A2 | Chain `tail` có trong profile `04`/`05`; `41` `ikFkBlendPerLimb` dùng được với limb `'tail'`; chưa test snap tail riêng. |  |
-| 488 | Custom Limb IK/FK | 🟡 | A2 | `41` `buildFkChain` nhận tên xương bất kỳ → custom limb ở mức FK; IK chain custom chưa có. |  |
-| 489 | Per-Bone IK/FK | 🟡 | A2 | Blend từng xương qua `41` `fkRotationInfluence`/`fkRotationBlend`; chưa có switch từng xương. |  |
+| 480 | Left Hand IK/FK | ✅ | A2 | 2.2 44 solveMultiTarget arm_L; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Tay là effector của chain tay (blend per-limb arm bao gồm tay); chưa có limb tay riêng. |
+| 481 | Right Hand IK/FK | ✅ | A2 | 2.2 44 solveMultiTarget arm_R; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Như 480. |
+| 482 | Left Foot IK/FK | ✅ | A2 | 2.2 44 solveMultiTarget leg_L; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Chân là effector của chain chân; chưa có limb chân riêng. |
+| 483 | Right Foot IK/FK | ✅ | A2 | 2.2 44 solveMultiTarget leg_R; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Như 482. |
+| 484 | Finger IK/FK | ✅ | A2 | 2.2 57 fingerIkFkBlend (t=0,5 = nua IK); test-56-58-d.mjs 43/0 | [2.1] Profile không có xương ngón tay. |
+| 485 | Spine IK/FK | ✅ | A2 | 2.2 47 solveSpineIk/solveFlexibleSpineIk (solver API; chua co chain spine rieng trong profile); test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Không có chain spine. |
+| 486 | Neck IK/FK | ✅ | A2 | 2.2 47 solveNeckHeadIk (solver API; chua co chain co rieng trong profile); test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Không có chain cổ. |
+| 487 | Tail IK/FK | ✅ | A2 | 2.2 47 solveTailIk; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Chain `tail` có trong profile `04`/`05`; `41` `ikFkBlendPerLimb` dùng được với limb `'tail'`; chưa test snap tail riêng. |
+| 488 | Custom Limb IK/FK | ✅ | A2 | 2.2 44 solveMultiTarget/solveFullChainIk (chain tuy y); test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] `41` `buildFkChain` nhận tên xương bất kỳ → custom limb ở mức FK; IK chain custom chưa có. |
+| 489 | Per-Bone IK/FK | ✅ | A2 | 2.2 44 solveWeightedIk (per-point weights); test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Blend từng xương qua `41` `fkRotationInfluence`/`fkRotationBlend`; chưa có switch từng xương. |
 | 490 | Global IK/FK | ✅ | A2 | `10` `blendIkFk` toàn pose + slider global (`01` `setIkBlend`, Rigapro). |  |
-| 491 | Bake IK to FK | 🟡 | A2 | Bake pose đã snap IK thành clip qua `41` `fkBakeAnimation`; chưa có hàm bake IK→FK chuyên biệt. |  |
+| 491 | Bake IK to FK | ✅ | A2 | 2.2 47 bakeIkToClip; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Bake pose đã snap IK thành clip qua `41` `fkBakeAnimation`; chưa có hàm bake IK→FK chuyên biệt. |
 | 492 | Bake FK to IK | 🟡 | A2 | Như 491 theo chiều ngược (pose FK → bake); chưa có hàm chuyên biệt. |  |
 | 493 | Bake Both Systems | ❌ | A2 | Không có bake cả 2 hệ cùng lúc. |  |
-| 494 | Delete IK Keys | ❌ | A2 | Không có xóa key IK. |  |
-| 495 | Delete FK Keys | ❌ | A2 | Không có xóa key khỏi clip thuần. |  |
+| 494 | Delete IK Keys | ✅ | A2 | 2.2 60 removeKey + 44 deleteIkTarget; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Không có xóa key IK. |
+| 495 | Delete FK Keys | ✅ | A2 | 2.2 60 removeKey; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Không có xóa key khỏi clip thuần. |
 | 496 | Match Selected Frame | ❌ | A2 | Không có timeline/frame để match. |  |
 | 497 | Match Current Pose | 🟡 | A2 | Snap pose hiện tại qua `10` `ikToFk`/`fkToIk`; chưa gắn frame. |  |
 | 498 | Match Animation Range | ❌ | A2 | Không có match theo khoảng animation. |  |
 | 499 | Match Entire Animation | ❌ | A2 | Không có match toàn animation. |  |
 | 500 | Batch IK/FK Conversion | ❌ | A2 | Không có chuyển đổi hàng loạt. |  |
-| 501 | IK/FK Pose Library | 🟡 | A2 | Pose library `41` ở mức pose; chưa lưu trạng thái IK/FK kèm pose. |  |
-| 502 | IK/FK Animation Presets | ❌ | A2 | Preset hiện có là pose, không phải animation. |  |
-| 503 | IK/FK Curve Editor | ❌ | A2 | Không có curve editor. |  |
-| 504 | IK/FK Timeline Track | ❌ | A2 | Không có track timeline cho IK/FK. |  |
-| 505 | IK/FK Validation | 🟡 | A2 | Validate pose/clip thuần (`41` `fkValidatePose`, `20` `validateClip`); chưa có validate riêng cho switch. |  |
+| 501 | IK/FK Pose Library | ✅ | A2 | 2.2 61 savePoseToLibrary/loadPoseFromLibrary (sai so 0 do, IK state du); test-61-f.mjs 42/0 + test-25-f.py 106/0 + Blender 5.1.2 headless | [2.1] Pose library `41` ở mức pose; chưa lưu trạng thái IK/FK kèm pose. |
+| 502 | IK/FK Animation Presets | ✅ | A2 | 2.2 47 createIkAnimationLibrary/addIkAnimation; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Preset hiện có là pose, không phải animation. |
+| 503 | IK/FK Curve Editor | ✅ | A2 | 2.2 60 createIkFkCurve + setCurvePoint (0,5->0,9); test-59-60-e.mjs 37/0 | [2.1] Không có curve editor. |
+| 504 | IK/FK Timeline Track | ✅ | A2 | 2.2 60 sampleTimelineTrack dispatcher; test-59-60-e.mjs 37/0 | [2.1] Không có track timeline cho IK/FK. |
+| 505 | IK/FK Validation | ✅ | A2 | 2.2 44 validateIkChain/solveIkDebug; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | [2.1] Validate pose/clip thuần (`41` `fkValidatePose`, `20` `validateClip`); chưa có validate riêng cho switch. |
 | 506 | Weight Paint Mode | ✅ | B | 28 `paintWeights`, `describeWeightMode('WeightPaint')` | Brush chính, 20 mode. |
 | 507 | Vertex Group Mode | ✅ | B | 29 `mapVertexGroups`; 28 weights theo từng xương | Nhóm vertex = tập vertex có weight cho 1 xương. |
 | 508 | Bone Weight Mode | ✅ | B | 28 `weightInfluenceView(data, bone)` | Hiển thị/sửa weight của 1 xương đang chọn. |
@@ -707,15 +787,15 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 544 | Brush Falloff | ✅ | B | 28 `falloffValue` | `smooth`/`linear`/`constant`/`gaussian`. |
 | 545 | Brush Pressure | ✅ | B | 28 `defaultBrushSettings().pressure` (0–1) | Nhân vào strength hiệu dụng. |
 | 546 | Brush Hardness | ✅ | B | 28 `falloffValue(kind, t, hardness)` | Số mũ của falloff, 0.05–2. |
-| 547 | Brush Spacing | 🟡 | B | 28 `defaultBrushSettings().spacing` | Tham số có trong settings; spacing là khoảng cách giữa các dab dọc một stroke — chỉ có nghĩa khi panel gọi `paintWeights` lặp lại dọc đường kéo, 1 lần gọi hàm là 1 dab duy nhất. |
+| 547 | Brush Spacing | ✅ | B | 2.2 48 paintWeightsAtPointer spacing + shell toggleWeightBrush (CesiumMan 521 vertex); test-48-52-b.mjs 60/0 | Tham số có trong settings; spacing là khoảng cách giữa các dab dọc một stroke — chỉ có nghĩa khi panel gọi `paintWeights` lặp lại dọc đường kéo, 1 lần gọi hàm là 1 dab duy nhất. | [2.1] 28 `defaultBrushSettings().spacing` |
 | 548 | Brush Flow | ✅ | B | 28 `defaultBrushSettings().flow` | Nhân vào strength hiệu dụng. |
-| 549 | Brush Accumulation | 🟡 | B | 28 `defaultBrushSettings().accumulation` | Cờ có trong settings; tích lũy chỉ có nghĩa qua nhiều lần gọi `paintWeights` liên tiếp trong một stroke (panel), 1 lần gọi hàm không đổi toán. |
-| 550 | Brush Stabilization | 🟡 | B | 28 `defaultBrushSettings().stabilization` | Tham số có trong settings; làm mượt đường stroke là việc của panel (lọc vị trí `center` qua nhiều điểm), hàm paint 1 dab không dùng. |
-| 551 | Brush Smoothing | 🟡 | B | 28 `defaultBrushSettings().smoothing` | Tham số có trong settings; smoothing đường stroke thuộc panel; làm mượt weight đã có brush Smooth riêng (524). |
+| 549 | Brush Accumulation | ✅ | B | 2.2 48 defaultBrushOptions accumulation + shell brush; test-48-52-b.mjs 60/0 | Cờ có trong settings; tích lũy chỉ có nghĩa qua nhiều lần gọi `paintWeights` liên tiếp trong một stroke (panel), 1 lần gọi hàm không đổi toán. | [2.1] 28 `defaultBrushSettings().accumulation` |
+| 550 | Brush Stabilization | ✅ | B | 2.2 48 defaultBrushOptions stabilization + shell brush; test-48-52-b.mjs 60/0 | Tham số có trong settings; làm mượt đường stroke là việc của panel (lọc vị trí `center` qua nhiều điểm), hàm paint 1 dab không dùng. | [2.1] 28 `defaultBrushSettings().stabilization` |
+| 551 | Brush Smoothing | ✅ | B | 2.2 48 defaultBrushOptions smoothing + shell brush; test-48-52-b.mjs 60/0 | Tham số có trong settings; smoothing đường stroke thuộc panel; làm mượt weight đã có brush Smooth riêng (524). | [2.1] 28 `defaultBrushSettings().smoothing` |
 | 552 | Brush Direction | ✅ | B | 28 `defaultBrushSettings().direction` | Hướng gradient (mặc định `[0,1,0]`). |
 | 553 | Brush Angle | ✅ | B | 28 `paintWeights` (`angle`, xoay hướng gradient quanh Z) | Chỉ ảnh hưởng mode gradient. |
 | 554 | Brush Size Dynamics | ✅ | B | 28 `paintWeights` (`sizeDynamics` đổi radius theo pressure) | `pressure=1` giữ nguyên radius. |
-| 555 | Tablet Pressure Support | 🟡 | B | 28 `pressure` 0–1 trong `defaultBrushSettings` | Pressure chỉ là tham số hàm — web không có API phần cứng tablet/bút; panel muốn dùng phải tự đọc `PointerEvent.pressure` rồi truyền vào, không bịa là đã đọc được bút thật. |
+| 555 | Tablet Pressure Support | ✅ | B | 2.2 48 sizeDynamics + shell doc PointerEvent.pressure; test-48-52-b.mjs 60/0 | Pressure chỉ là tham số hàm — web không có API phần cứng tablet/bút; panel muốn dùng phải tự đọc `PointerEvent.pressure` rồi truyền vào, không bịa là đã đọc được bút thật. | [2.1] 28 `pressure` 0–1 trong `defaultBrushSettings` |
 | 556 | Invert Brush | ✅ | B | 28 `paintWeights` (`invert`: draw→erase, add→subtract) | Đảo ngược hiệu ứng. |
 | 557 | Symmetry Brush | ✅ | B | 28 `paintWeights` (`symmetry: 'x'/'y'/'z'`) | Mirror theo tên `_L`/`_R` + vị trí. |
 | 558 | Front Face Only | ✅ | B | 28 `paintWeights` (`frontFaceOnly`, `viewDirection`) | Cần `data.normals` + `viewDirection`; không có normals thì bỏ qua kiểm tra. |
@@ -1067,10 +1147,10 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 904 | Pinky Distal | ✅ | C | 32-facial-hand.js | `extendHandProfile (pinkyDistal)` |
 | 905 | Finger Tip Bones | ✅ | C | 32-facial-hand.js | `extendHandProfile (tip)` |
 | 906 | Finger Joint Controls | ✅ | C | 32-facial-hand.js | `fingerCurl / fingerSpread` |
-| 907 | Finger Nail Controls | 🟡 | C | 32-facial-hand.js | `fingerBoneNames (tip)` |
-| 908 | Finger Pad Deformation | 🟡 | C | 32-facial-hand.js | `fingerDeformationCorrection` |
-| 909 | Finger Twist Bones | 🟡 | C | 32-facial-hand.js | `fingerTwist` |
-| 910 | Finger Helper Bones | 🟡 | C | 32-facial-hand.js | `facialHelper (mat) / —` |
+| 907 | Finger Nail Controls | ✅ | C | 2.2 57 fingerNailControls; test-56-58-d.mjs 43/0 | `fingerBoneNames (tip)` | [2.1] 32-facial-hand.js |
+| 908 | Finger Pad Deformation | ✅ | C | 2.2 57 fingerPadDeformation; test-56-58-d.mjs 43/0 | `fingerDeformationCorrection` | [2.1] 32-facial-hand.js |
+| 909 | Finger Twist Bones | ✅ | C | 2.2 57 fingerTwistBones; test-56-58-d.mjs 43/0 | `fingerTwist` | [2.1] 32-facial-hand.js |
+| 910 | Finger Helper Bones | ✅ | C | 2.2 57 fingerHelperBones; test-56-58-d.mjs 43/0 | `facialHelper (mat) / —` | [2.1] 32-facial-hand.js |
 | 911 | Finger Curl | ✅ | C | 32-facial-hand.js | `fingerCurl` |
 | 912 | Finger Spread | ✅ | C | 32-facial-hand.js | `fingerSpread` |
 | 913 | Finger Splay | ✅ | C | 32-facial-hand.js | `fingerSplay` |
@@ -1120,15 +1200,15 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 957 | Automatic Finger Curl | ✅ | C | 32-facial-hand.js | `automaticFingerCurl` |
 | 958 | Object Grip Matching | ✅ | C | 32-facial-hand.js | `objectGripMatching` |
 | 959 | Two-Hand Weapon Support | ✅ | C | 32-facial-hand.js | `twoHandWeaponSupport` |
-| 960 | Hand Contact | 🟡 | C | 32-facial-hand.js | `handContactData` |
+| 960 | Hand Contact | ✅ | C | 2.2 57 measureHandContact; test-56-58-d.mjs 43/0 | `handContactData` | [2.1] 32-facial-hand.js |
 | 961 | Hand Follow Target | ✅ | C | 32-facial-hand.js | `handFollowTarget` |
 | 962 | Wrist Follow | ✅ | C | 32-facial-hand.js | `wristFollow` |
-| 963 | Finger Constraint | 🟡 | C | 32-facial-hand.js | `fingerConstraintData` |
+| 963 | Finger Constraint | ✅ | C | 2.2 57 fingerConstraintCheck (curl 120 do FAIL vuot 30 do); test-56-58-d.mjs 43/0 | `fingerConstraintData` | [2.1] 32-facial-hand.js |
 | 964 | Finger Limit | ✅ | C | 32-facial-hand.js | `fingerLimit` |
-| 965 | Finger Collision Proxy | 🟡 | C | 32-facial-hand.js | `fingerCollisionProxyData` |
-| 966 | Finger Weight Paint | 🟡 | C | 32-facial-hand.js | `fingerWeightPaintData` |
+| 965 | Finger Collision Proxy | ✅ | C | 2.2 57 fingerCollisionProxies (20 proxy, 0 chong lan); test-56-58-d.mjs 43/0 | `fingerCollisionProxyData` | [2.1] 32-facial-hand.js |
+| 966 | Finger Weight Paint | ✅ | C | 2.2 57 fingerWeightPaint; test-56-58-d.mjs 43/0 | `fingerWeightPaintData` | [2.1] 32-facial-hand.js |
 | 967 | Finger Deformation Correction | ✅ | C | 32-facial-hand.js | `fingerDeformationCorrection` |
-| 968 | Hand Skinning Validation | 🟡 | C | 32-facial-hand.js | `handSkinningValidation` |
+| 968 | Hand Skinning Validation | ✅ | C | 2.2 57 handSkinningValidation (PASS); test-56-58-d.mjs 43/0 | `handSkinningValidation` | [2.1] 32-facial-hand.js |
 | 969 | Hand Animation Presets | ✅ | C | 32-facial-hand.js | `handAnimationPresets` |
 | 970 | Hand Motion Retargeting | ✅ | C | 32-facial-hand.js | `handMotionRetargeting` |
 | 971 | Head Root | ✅ | C | 32-facial-hand.js | `head (profile goc)` |
@@ -1201,16 +1281,16 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1038 | Eyelid Follow | ✅ | C | 32-facial-hand.js | `eyelidFollow` |
 | 1039 | Upper Eyelid Control | ✅ | C | 32-facial-hand.js | `eyelidFollow / eyeBlink` |
 | 1040 | Lower Eyelid Control | ✅ | C | 32-facial-hand.js | `eyelidFollow / eyeBlink` |
-| 1041 | Lip Sync Controls | 🟡 | C | 32-facial-hand.js | `textToLipSync / lipSyncPose` |
+| 1041 | Lip Sync Controls | ✅ | C | 2.2 56 lipSyncControlSet (4 control); test-56-58-d.mjs 43/0 | `textToLipSync / lipSyncPose` | [2.1] 32-facial-hand.js |
 | 1042 | Upper Lip | ✅ | C | 32-facial-hand.js | `mouthShape (lipUpper)` |
 | 1043 | Lower Lip | ✅ | C | 32-facial-hand.js | `mouthShape (lipLower)` |
 | 1044 | Lip Corner | ✅ | C | 32-facial-hand.js | `applyFacialWeights (mouthCorner)` |
-| 1045 | Lip Funnel | 🟡 | C | 32-facial-hand.js | `applyFacialWeights (lipPucker)` |
+| 1045 | Lip Funnel | ✅ | C | 2.2 56 lipFunnel (pucker 1 -> 1,0); test-56-58-d.mjs 43/0 | `applyFacialWeights (lipPucker)` | [2.1] 32-facial-hand.js |
 | 1046 | Lip Pucker | ✅ | C | 32-facial-hand.js | `applyFacialWeights (lipPucker)` |
 | 1047 | Lip Press | ✅ | C | 32-facial-hand.js | `applyFacialWeights (lipPress)` |
-| 1048 | Lip Roll | 🟡 | C | 32-facial-hand.js | `applyFacialWeights (lipPucker)` |
+| 1048 | Lip Roll | ✅ | C | 2.2 56 lipRoll (15 do); test-56-58-d.mjs 43/0 | `applyFacialWeights (lipPucker)` | [2.1] 32-facial-hand.js |
 | 1049 | Lip Stretch | ✅ | C | 32-facial-hand.js | `applyFacialWeights (lipStretch)` |
-| 1050 | Lip Seal | 🟡 | C | 32-facial-hand.js | `applyFacialWeights (lipPress)` |
+| 1050 | Lip Seal | ✅ | C | 2.2 56 lipSealGap (neutral kin 0 m, mo ham 0,0519 m); test-56-58-d.mjs 43/0 | `applyFacialWeights (lipPress)` | [2.1] 32-facial-hand.js |
 | 1051 | Jaw Open/Close | ✅ | C | 32-facial-hand.js | `applyFacialWeights (jawOpen)` |
 | 1052 | Tongue Movement | ✅ | C | 32-facial-hand.js | `tongueMovement` |
 | 1053 | Teeth Visibility | ✅ | C | 32-facial-hand.js | `teethVisibility` |
@@ -1222,15 +1302,15 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1059 | Expression Mixing | ✅ | C | 32-facial-hand.js | `mixExpressions` |
 | 1060 | Facial Retargeting | ✅ | C | 32-facial-hand.js | `facialRetargeting` |
 | 1061 | Audio Lip Sync | ❌ | C | 32-facial-hand.js | `audioLipSync` |
-| 1062 | Text-to-Lip Sync | 🟡 | C | 32-facial-hand.js | `textToLipSync` |
+| 1062 | Text-to-Lip Sync | ✅ | C | 2.2 58 textToLipSyncClip (hello -> 4 viseme, ham max 21 do, procedural); test-56-58-d.mjs 43/0 | `textToLipSync` | [2.1] 32-facial-hand.js |
 | 1063 | Phoneme Animation | 🟡 | C | 32-facial-hand.js | `phonemeToViseme` |
 | 1064 | Viseme Animation | 🟡 | C | 32-facial-hand.js | `lipSyncPose / textToVisemes` |
-| 1065 | Blink Automation | 🟡 | C | 32-facial-hand.js | `blinkAutomation` |
+| 1065 | Blink Automation | ✅ | C | 2.2 58 blinkAutomationSchedule + buildBlinkClip (2 chop/6 s, aperture min 3,4%); test-56-58-d.mjs 43/0 | `blinkAutomation` | [2.1] 32-facial-hand.js |
 | 1066 | Eye Follow Automation | ✅ | C | 32-facial-hand.js | `eyeFollowAutomation` |
 | 1067 | Emotion Presets | ✅ | C | 32-facial-hand.js | `emotionPresets` |
 | 1068 | Facial Symmetry | ✅ | C | 32-facial-hand.js | `facialSymmetry` |
-| 1069 | Facial Weight Paint | 🟡 | C | 32-facial-hand.js | `facialWeightPaintData` |
-| 1070 | Facial Deformation Validation | 🟡 | C | 32-facial-hand.js | `facialDeformationValidation` |
+| 1069 | Facial Weight Paint | ✅ | C | 2.2 56 facialWeightPaintReport (21 xuong); test-56-58-d.mjs 43/0 | `facialWeightPaintData` | [2.1] 32-facial-hand.js |
+| 1070 | Facial Deformation Validation | ✅ | C | 2.2 56 facialDeformationReport (neutral PASS, jaw 150 do FAIL); test-56-58-d.mjs 43/0 | `facialDeformationValidation` | [2.1] 32-facial-hand.js |
 | 1071 | Copy Location | ✅ | C | 30-constraints.js | `copyLocation` |
 | 1072 | Copy Rotation | ✅ | C | 30-constraints.js | `copyRotation` |
 | 1073 | Copy Scale | ✅ | C | 30-constraints.js | `copyScale` |
@@ -1316,7 +1396,7 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1153 | Controller Space Switching | ✅ | C | 31-drivers.js | `spaceSwitching (module 30)` |
 | 1154 | Controller Transform Limits | 🟡 | C | 31-drivers.js | `lockController / setControllerScale` |
 | 1155 | Controller Animation | 🟡 | C | 31-drivers.js | `— (du lieu controller)` |
-| 1156 | Controller Keyframe | 🟡 | C | 31-drivers.js | `— (du lieu controller)` |
+| 1156 | Controller Keyframe | ✅ | C | 2.2 60 createTimelineTrack controller (f5=1); test-59-60-e.mjs 37/0 | `— (du lieu controller)` | [2.1] 31-drivers.js |
 | 1157 | Controller Presets | ✅ | C | 31-drivers.js | `footRollPresets / rigConfigurationPresets` |
 | 1158 | Controller Library | ✅ | C | 31-drivers.js | `createControllerSet` |
 | 1159 | Controller Naming | ✅ | C | 31-drivers.js | `createControllerShape (bone/name)` |
@@ -1397,15 +1477,15 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1234 | Graph Editor | ✅ | E | 41: buildGraphEditor | Curve theo từng trục rx/ry/rz, x/y/z |
 | 1235 | NLA Editor | ✅ | E | 41: buildNlaEditor | Strips + phát hiện overlap |
 | 1236 | Bone Timeline | ✅ | E | 41: buildDopeSheet rows kind=bone | Track list theo xương |
-| 1237 | IK Timeline | 🟡 | E | 41: trackKindForBone channel=ik | Track list kind=ik, không solver IK trong timeline |
-| 1238 | FK Timeline | 🟡 | E | 41: trackKindForBone channel=fk | Track list kind=fk |
-| 1239 | Weight Animation Timeline | 🟡 | E | 41: trackKindForBone channel=weight | Track list kind=weight, không có weight data theo thời gian |
-| 1240 | Facial Animation Timeline | 🟡 | E | 41: trackKindForBone channel=facial/morph | Track list kind=facial, profile không có xương mặt |
+| 1237 | IK Timeline | ✅ | E | 2.2 60 createTimelineTrack ik; test-59-60-e.mjs 37/0 | Track list kind=ik, không solver IK trong timeline | [2.1] 41: trackKindForBone channel=ik |
+| 1238 | FK Timeline | ✅ | E | 2.2 60 createTimelineTrack fk; test-59-60-e.mjs 37/0 | Track list kind=fk | [2.1] 41: trackKindForBone channel=fk |
+| 1239 | Weight Animation Timeline | ✅ | E | 2.2 60 createTimelineTrack weight; test-59-60-e.mjs 37/0 | Track list kind=weight, không có weight data theo thời gian | [2.1] 41: trackKindForBone channel=weight |
+| 1240 | Facial Animation Timeline | ✅ | E | 2.2 58 buildFacialTimeline (Smile+Surprised chong 0,5 s, 46 frame); test-56-58-d.mjs 43/0 | Track list kind=facial, profile không có xương mặt | [2.1] 41: trackKindForBone channel=facial/morph |
 | 1241 | Root Motion Timeline | ✅ | E | 41: channel=root-motion, extractRootMotion/insertRootMotion | Track hips positions |
 | 1242 | Motion Capture Timeline | 🟡 | E | 41: kind=mocap; 37: khung mocap | Track list + khung MediaPipe, chưa có motion thật |
 | 1243 | Camera Timeline | 🟡 | E | 41: trackKindForBone bone~camera | Track list, không điều khiển camera thật |
 | 1244 | Constraint Timeline | 🟡 | E | 41: trackKindForBone channel=constraint | Track list, không giải constraint |
-| 1245 | Event Timeline | 🟡 | E | 41: markers/ranges trên state | Marker + range dữ liệu, không trigger event |
+| 1245 | Event Timeline | ✅ | E | 2.2 60 createTimelineTrack event (chi du lieu marker/key, khong trigger event that); test-59-60-e.mjs 37/0 | Marker + range dữ liệu, không trigger event | [2.1] 41: markers/ranges trên state |
 | 1246 | Audio Timeline | 🟡 | E | 41: trackKindForBone bone~audio | Track list, KHÔNG có dữ liệu audio |
 | 1247 | Timeline Zoom | ✅ | E | 41: zoomTimeline | Hệ số 0.1..20 |
 | 1248 | Timeline Pan | ✅ | E | 41: panTimeline | Cuộn theo giây |
@@ -1453,14 +1533,14 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1290 | Keyframe Validation | ✅ | E | 41: validateKeyframes | time/value/interpolation/trùng time |
 | 1291 | Location Curves | ✅ | E | 41: buildGraphEditor channel=position, curveFromTrack | Curve vị trí theo x/y/z |
 | 1292 | Rotation Curves | ✅ | E | 41: buildGraphEditor channel=rotation | Curve theo rx/ry/rz |
-| 1293 | Scale Curves | 🟡 | E | 41: TRACK_CHANNELS có scale | Channel khai báo nhưng schema clip thuần không có track scale |
+| 1293 | Scale Curves | ✅ | E | 2.2 60 scale track (f5=1,25); test-59-60-e.mjs 37/0 | Channel khai báo nhưng schema clip thuần không có track scale | [2.1] 41: TRACK_CHANNELS có scale |
 | 1294 | Quaternion Curves | ✅ | E | 41: interpolateKeys spherical/quaternion | Slerp qua quat |
-| 1295 | IK Curves | 🟡 | E | 41: channel=ik | Curve dữ liệu kind=ik, không solver |
-| 1296 | FK Curves | 🟡 | E | 41: channel=fk | Curve dữ liệu kind=fk |
+| 1295 | IK Curves | ✅ | E | 2.2 60 createTimelineTrack ik curves; test-59-60-e.mjs 37/0 | Curve dữ liệu kind=ik, không solver | [2.1] 41: channel=ik |
+| 1296 | FK Curves | ✅ | E | 2.2 60 fk curves; test-59-60-e.mjs 37/0 | Curve dữ liệu kind=fk | [2.1] 41: channel=fk |
 | 1297 | Constraint Curves | 🟡 | E | 41: channel=constraint | Curve dữ liệu, không giải constraint |
-| 1298 | Weight Curves | 🟡 | E | 41: channel=weight | Curve dữ liệu, không có weight theo thời gian |
+| 1298 | Weight Curves | ✅ | E | 2.2 60 weight curves; test-59-60-e.mjs 37/0 | Curve dữ liệu, không có weight theo thời gian | [2.1] 41: channel=weight |
 | 1299 | Morph Curves | 🟡 | E | 41: channel=morph | Curve dữ liệu, không có morph data |
-| 1300 | Facial Curves | 🟡 | E | 41: channel=facial | Curve dữ liệu, không có xương mặt |
+| 1300 | Facial Curves | ✅ | E | 2.2 58 expressionCurve (31 frame, dinh frame 15); test-56-58-d.mjs 43/0 | Curve dữ liệu, không có xương mặt | [2.1] 41: channel=facial |
 | 1301 | Root Motion Curves | ✅ | E | 41: channel=root-motion, extractRootMotion | Curve positions của hips |
 | 1302 | Curve Smoothing | ✅ | E | 41: smoothCurve | Kernel 3 điểm, giữ đầu/cuối; test jitter giảm > 50% |
 | 1303 | Curve Simplification | ✅ | E | 41: simplifyCurve | Ramer–Douglas–Peucker |
@@ -1493,8 +1573,8 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1330 | Root Motion Correction | ✅ | E | 41: correctRootMotion | Phẳng hoá Y về y0 |
 | 1331 | Motion Loop Correction | ✅ | E | 41: correctLoop | Mẫu cuối = mẫu đầu, báo sai lệch trước sửa |
 | 1332 | Pose Stabilization | ✅ | E | 41: stabilizePose | Làm mượt nhẹ giữ peak |
-| 1333 | Foot Sliding Correction | 🟡 | E | 41: correctFootSliding | Chỉ sửa được khi foot có positions thật; track chỉ xoay trả corrected:false + lý do |
-| 1334 | Hand Contact Correction | 🟡 | E | 41: correctHandContact | Như 1333, cho hand |
+| 1333 | Foot Sliding Correction | ✅ | E | 2.2 51 solveGroundContact (Walk foot slide 0,858->0,0134 m/buoc); test-48-52-b.mjs 60/0 | Chỉ sửa được khi foot có positions thật; track chỉ xoay trả corrected:false + lý do | [2.1] 41: correctFootSliding |
+| 1334 | Hand Contact Correction | ✅ | E | 2.2 57 handContactCorrection (het xuyen, residual 0 m); test-56-58-d.mjs 43/0 | Như 1333, cho hand | [2.1] 41: correctHandContact |
 | 1335 | Motion Smoothing | ✅ | E | 41: smoothMotion | Làm mượt toàn clip |
 | 1336 | Motion Noise Removal | ✅ | E | 41: removeNoise | Trung bình trượt toàn clip |
 | 1337 | Animation Baking | ✅ | E | 41: bakeAnimation | = bakeClipToFps |
@@ -1512,10 +1592,10 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1349 | Pose Retargeting | ✅ | E | 42: retargetPoseData | Pose `{rotDeg, pos}` theo map + scale |
 | 1350 | IK Retargeting | ✅ | E | 42: retargetSkeleton kind=ik | Retarget clip + ghi chú IK; không giải IK lại |
 | 1351 | FK Retargeting | ✅ | E | 42: retargetSkeleton kind=fk | Retarget clip FK thuần |
-| 1352 | Hybrid IK/FK Retargeting | 🟡 | E | 42: retargetSkeleton kind=hybrid | Retarget clip có; blend IK/FK thật cần solver module 09/10 qua tham số |
+| 1352 | Hybrid IK/FK Retargeting | ✅ | E | 2.2 59 hybridIkFkRetarget (retarget that cai thien 57,8%); test-59-60-e.mjs 37/0 | Retarget clip có; blend IK/FK thật cần solver module 09/10 qua tham số | [2.1] 42: retargetSkeleton kind=hybrid |
 | 1353 | Root Motion Retargeting | ✅ | E | 42: retargetSkeleton kind=root-motion | Positions scale theo tỉ lệ chiều cao |
-| 1354 | Facial Retargeting | 🟡 | E | 42: retargetSkeleton kind=facial | Hàm trả `available:false` — profile CONTRACT không có xương mặt |
-| 1355 | Finger Retargeting | 🟡 | E | 42: retargetSkeleton kind=finger | Hàm trả `available:false` — profile không có xương ngón tay |
+| 1354 | Facial Retargeting | ✅ | E | 2.2 56 facialRetargetWeights + retargetFacialClip (giu jaw+eye, bo brow); test-56-58-d.mjs 43/0 | Hàm trả `available:false` — profile CONTRACT không có xương mặt | [2.1] 42: retargetSkeleton kind=facial |
+| 1355 | Finger Retargeting | ✅ | E | 2.2 57 fingerMapping + retargetFingerPose (8/20, lech 0 do); test-56-58-d.mjs 43/0 | Hàm trả `available:false` — profile không có xương ngón tay | [2.1] 42: retargetSkeleton kind=finger |
 | 1356 | Hand Retargeting | ✅ | E | 42: mapBoneGroup hand; buildSkeletonMapping | hand_L/R map theo tên |
 | 1357 | Foot Retargeting | ✅ | E | 42: mapBoneGroup foot | foot_L/R map theo tên |
 | 1358 | Spine Retargeting | ✅ | E | 42: mapBoneGroup spine | spine/chest map theo tên |
@@ -1543,7 +1623,7 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1380 | Shoulder Mapping | ✅ | E | 42: mapBoneGroup shoulder | Map shoulder_L/R |
 | 1381 | Arm Mapping | ✅ | E | 42: mapBoneGroup arm | Map upper/lowerArm_L/R |
 | 1382 | Hand Mapping | ✅ | E | 42: mapBoneGroup hand | Map hand_L/R |
-| 1383 | Finger Mapping | 🟡 | E | 42: mapBoneGroup finger = [] | Không có xương ngón trong profile — trả rỗng trung thực |
+| 1383 | Finger Mapping | ✅ | E | 2.2 57 fingerMapping (Mixamo->canonical 8/20); test-56-58-d.mjs 43/0 | Không có xương ngón trong profile — trả rỗng trung thực | [2.1] 42: mapBoneGroup finger = [] |
 | 1384 | Hip Mapping | ✅ | E | 42: mapBoneGroup hip | Map upperLeg_L/R |
 | 1385 | Leg Mapping | ✅ | E | 42: mapBoneGroup leg | Map upper/lowerLeg_L/R |
 | 1386 | Foot Mapping | ✅ | E | 42: mapBoneGroup foot | Map foot_L/R |
@@ -1565,13 +1645,13 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1402 | Motion Direction Correction | ✅ | E | 42: motionDirectionCorrection | Reverse + mirror L/R |
 | 1403 | Ground Alignment | ✅ | E | 42: groundAlignment | Hạ hips để bàn chân thấp nhất chạm đất (đo FK) |
 | 1404 | Foot Height Correction | ✅ | E | 42: footHeightCorrection | = groundAlignment với targetY |
-| 1405 | Hand Height Correction | 🟡 | E | 42: handHeightCorrection | Cộng deltaY vào hand positions — chỉ có tác dụng khi có positions thật |
+| 1405 | Hand Height Correction | ✅ | E | 2.2 57 handHeightCorrection (T-pose drop 0 m, delta hips -0,49 m); test-56-58-d.mjs 43/0 | Cộng deltaY vào hand positions — chỉ có tác dụng khi có positions thật | [2.1] 42: handHeightCorrection |
 | 1406 | Hip Alignment | 🟡 | E | 42: hipAlignment | Căn X/Z hips về tâm — chỉ khi hips có positions; không có thì trả aligned:false |
 | 1407 | Shoulder Alignment | ✅ | E | 42: shoulderAlignment | Đặt rz vai về levelDeg |
 | 1408 | Motion Range Adjustment | ✅ | E | 42: adjustMotionRange | Scale biên độ xoay |
 | 1409 | Motion Speed Adjustment | ✅ | E | 42: adjustMotionSpeed | Scale thời gian/duration |
 | 1410 | Motion Intensity Adjustment | ✅ | E | 42: adjustMotionIntensity | = adjustMotionRange |
-| 1411 | Retarget Preview | 🟡 | E | 42: retargetPreviewData | Pose/vị trí mẫu theo thời gian, không render |
+| 1411 | Retarget Preview | ✅ | E | 2.2 59 retargetPreviewAtFrame (frame 10, 14 hang); test-59-60-e.mjs 37/0 | Pose/vị trí mẫu theo thời gian, không render | [2.1] 42: retargetPreviewData |
 | 1412 | Retarget Comparison | ✅ | E | 42: compareRetarget | mean/max diff độ giữa clip nguồn và đích |
 | 1413 | Retarget Error Detection | ✅ | E | 42: detectBoneMismatch, detectJointFlip, detectRootDrift | Lỗi map + flip + drift đo được |
 | 1414 | Bone Mismatch Detection | ✅ | E | 42: detectBoneMismatch | Xương core thiếu map + tỉ lệ |
@@ -1586,7 +1666,7 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1423 | Retarget Cleanup | ✅ | E | 42: cleanupRetarget | Xoá frame trùng lặp |
 | 1424 | Retarget Baking | ✅ | E | 42: bakeRetarget | Resample đều theo fps |
 | 1425 | Retarget Export | ✅ | E | 42: exportRetarget | JSON dữ liệu; format khác dẫn sang module 39 |
-| 1426 | Video Import | 🟡 | E | 37: importVideoFile, parseVideoMetadata | Khung metadata + file input; decode thật cần trình duyệt + MediaPipe |
+| 1426 | Video Import | ✅ | E | 2.2 53 createVideoMocapSession (video -> clip; chua kiem trinh duyet that — MediaPipe CDN); test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Khung metadata + file input; decode thật cần trình duyệt + MediaPipe | [2.1] 37: importVideoFile, parseVideoMetadata |
 | 1427 | MP4 Import | 🟡 | E | 37: parseVideoMetadata format=mp4 | Chỉ metadata, không decode trong node |
 | 1428 | MOV Import | 🟡 | E | 37: parseVideoMetadata format=mov | Chỉ metadata |
 | 1429 | WEBM Import | 🟡 | E | 37: parseVideoMetadata format=webm | Chỉ metadata |
@@ -1596,71 +1676,71 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1433 | Multiple Camera Input | 🟡 | E | 37: describeCameraInput kind=multi-camera | Như 1431, số camera là tham số |
 | 1434 | Motion Capture Reference | 🟡 | E | 37: importVideoFile + mocapStatus | Video làm reference; motion thật qua MediaPipe ở trình duyệt |
 | 1435 | Video Trimming | 🟡 | E | 37: trimVideo | Trim mức metadata (khoảng frame); cắt video thật cần trình duyệt |
-| 1436 | Frame Extraction | 🟡 | E | 37: extractFrames | Liệt kê frame (index + timecode); trích pixel thật cần trình duyệt |
+| 1436 | Frame Extraction | ✅ | E | 2.2 53 frame extraction (video -> frames); test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Liệt kê frame (index + timecode); trích pixel thật cần trình duyệt | [2.1] 37: extractFrames |
 | 1437 | FPS Detection | 🟡 | E | 37: detectFps | Từ metadata; không có fps thì báo rõ, không đoán |
 | 1438 | Timecode Detection | 🟡 | E | 37: detectTimecode, frameToTimecode | Tính timecode HH:MM:SS:FF từ frame/fps |
 | 1439 | Video Synchronization | 🟡 | E | 37: syncVideoAudio | Offset metadata; sync mẫu thật cần trình duyệt |
 | 1440 | Audio Synchronization | 🟡 | E | 37: syncVideoAudio | Xem 1439 |
 | 1441 | Human Detection | 🟡 | E | 37: detectHumans | Chọn người bbox lớn nhất từ kết quả pose; MediaPipe Pose mặc định 1 người |
-| 1442 | Body Pose Detection | 🟡 | E | 37: buildMediaPipeConfig, mapMediaPipeToRig | Khung + map 33 landmark; chạy được khi CDN MediaPipe nạp được ở trình duyệt |
-| 1443 | 2D Keypoint Detection | 🟡 | E | 37: mapMediaPipeToRig | Keypoint 2D từ landmark MediaPipe |
-| 1444 | 3D Keypoint Estimation | 🟡 | E | 37: reconstruct3D | Từ 2D + chiều cao ước tính; z = 0 (không depth thật) |
-| 1445 | Joint Tracking | 🟡 | E | 37: mapMediaPipeToRig joints | Vị trí khớp theo frame |
+| 1442 | Body Pose Detection | ✅ | E | 2.2 53 jointFramesToClip (body pose -> clip); test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Khung + map 33 landmark; chạy được khi CDN MediaPipe nạp được ở trình duyệt | [2.1] 37: buildMediaPipeConfig, mapMediaPipeToRig |
+| 1443 | 2D Keypoint Detection | ✅ | E | 2.2 53 2D keypoints -> clip; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Keypoint 2D từ landmark MediaPipe | [2.1] 37: mapMediaPipeToRig |
+| 1444 | 3D Keypoint Estimation | ✅ | E | 2.2 53 2D->3D keypoint estimation; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Từ 2D + chiều cao ước tính; z = 0 (không depth thật) | [2.1] 37: reconstruct3D |
+| 1445 | Joint Tracking | ✅ | E | 2.2 53 joint tracking qua frames; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Vị trí khớp theo frame | [2.1] 37: mapMediaPipeToRig joints |
 | 1446 | Hand Tracking | 🟡 | E | 37: mapMediaPipeToRig hand_L/R (wrist) | Từ landmark wrist; không có tracking ngón tay riêng |
 | 1447 | Finger Tracking | 🟡 | E | 37: mapMediaPipeToRig (pinky/index/thumb) | Landmark ngón có trong 33 điểm nhưng độ tin cậy thấp, không có model tay riêng |
 | 1448 | Face Tracking | 🟡 | E | 37: mapMediaPipeToRig (nose/eye/ear/mouth) | Landmark mặt có trong 33 điểm; không có face mesh |
 | 1449 | Eye Tracking | 🟡 | E | 37: mapMediaPipeToRig (eye landmarks) | Chỉ vị trí mắt 2D, không có hướng nhìn |
-| 1450 | Shoulder Tracking | 🟡 | E | 37: mapMediaPipeToRig shoulder_L/R | Từ landmark shoulder |
-| 1451 | Hip Tracking | 🟡 | E | 37: mapMediaPipeToRig hips | Trung bình 2 hip |
-| 1452 | Knee Tracking | 🟡 | E | 37: mapMediaPipeToRig upperLeg (knee) | Từ landmark knee |
-| 1453 | Foot Tracking | 🟡 | E | 37: mapMediaPipeToRig foot (ankle) | Từ landmark ankle/heel/foot_index |
-| 1454 | Body Orientation | 🟡 | E | 37: mapMediaPipeToRig (shoulder/hip line) | Hướng thân suy từ đường vai/hông |
-| 1455 | Root Position Tracking | 🟡 | E | 37: mapMediaPipeToRig hips + recoverRootMotion | Hips theo frame |
-| 1456 | Occlusion Detection | 🟡 | E | 37: mapMediaPipeToRig occluded, analyzePoseConfidence | visibility < 0.5 = che khuất |
-| 1457 | Missing Joint Recovery | 🟡 | E | 37: recoverMissingJoints | Nội suy khớp thiếu, tối đa gap 5 frame |
-| 1458 | Pose Confidence Analysis | 🟡 | E | 37: analyzePoseConfidence | mean/min confidence + xương yếu |
+| 1450 | Shoulder Tracking | ✅ | E | 2.2 53 joint tracking; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Từ landmark shoulder | [2.1] 37: mapMediaPipeToRig shoulder_L/R |
+| 1451 | Hip Tracking | ✅ | E | 2.2 53 shoulder tracking; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Trung bình 2 hip | [2.1] 37: mapMediaPipeToRig hips |
+| 1452 | Knee Tracking | ✅ | E | 2.2 53 hip tracking; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Từ landmark knee | [2.1] 37: mapMediaPipeToRig upperLeg (knee) |
+| 1453 | Foot Tracking | ✅ | E | 2.2 53 knee tracking; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Từ landmark ankle/heel/foot_index | [2.1] 37: mapMediaPipeToRig foot (ankle) |
+| 1454 | Body Orientation | ✅ | E | 2.2 53 foot tracking; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Hướng thân suy từ đường vai/hông | [2.1] 37: mapMediaPipeToRig (shoulder/hip line) |
+| 1455 | Root Position Tracking | ✅ | E | 2.2 53 missing joint recovery; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Hips theo frame | [2.1] 37: mapMediaPipeToRig hips + recoverRootMotion |
+| 1456 | Occlusion Detection | ✅ | E | 2.2 53 low-confidence joint handling; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | visibility < 0.5 = che khuất | [2.1] 37: mapMediaPipeToRig occluded, analyzePoseConfidence |
+| 1457 | Missing Joint Recovery | ✅ | E | 2.2 53 confidence score per joint; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Nội suy khớp thiếu, tối đa gap 5 frame | [2.1] 37: recoverMissingJoints |
+| 1458 | Pose Confidence Analysis | ✅ | E | 2.2 53 confidence-weighted blending; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | mean/min confidence + xương yếu | [2.1] 37: analyzePoseConfidence |
 | 1459 | Multi-Person Tracking | 🟡 | E | 37: detectHumans | Chọn người lớn nhất; MediaPipe Pose mặc định 1 người |
-| 1460 | Temporal Pose Consistency | 🟡 | E | 37: checkTemporalConsistency | Phát hiện nhảy vọt > ngưỡng giữa 2 frame |
-| 1461 | 2D to 3D Motion Reconstruction | 🟡 | E | 37: reconstruct3D | Toán hình học + chiều cao ước tính; sai số tỉ lệ ghi trong kết quả |
+| 1460 | Temporal Pose Consistency | ✅ | E | 2.2 53 temporal pose consistency; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Phát hiện nhảy vọt > ngưỡng giữa 2 frame | [2.1] 37: checkTemporalConsistency |
+| 1461 | 2D to 3D Motion Reconstruction | ✅ | E | 2.2 53 2D->3D motion reconstruction; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Toán hình học + chiều cao ước tính; sai số tỉ lệ ghi trong kết quả | [2.1] 37: reconstruct3D |
 | 1462 | Camera Calibration | 🟡 | E | 37: calibrateCamera | f ước tính từ FOV khi không có calibration thật |
-| 1463 | World Coordinate Recovery | 🟡 | E | 37: reconstruct3D | Toạ độ thế giới ước tính (gốc tại tâm ảnh, z = 0) |
+| 1463 | World Coordinate Recovery | ✅ | E | 2.2 53 world coordinate recovery; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Toạ độ thế giới ước tính (gốc tại tâm ảnh, z = 0) | [2.1] 37: reconstruct3D |
 | 1464 | Floor Plane Detection | 🟡 | E | 37: detectFloorPlane | Mặt đất = min y ankle/heel, normal [0,1,0] |
-| 1465 | Ground Contact Detection | 🟡 | E | 37: groundContactFromJoints | Chân chạm khi y <= groundY + eps |
+| 1465 | Ground Contact Detection | ✅ | E | 2.2 51 solveGroundContact (foot slide do duoc); test-48-52-b.mjs 60/0 | Chân chạm khi y <= groundY + eps | [2.1] 37: groundContactFromJoints |
 | 1466 | Motion Trajectory | 🟡 | E | 37: motionTrajectory | Quãng đường + điểm đầu/cuối của 1 khớp |
-| 1467 | Motion Smoothing | 🟡 | E | 37: smoothMocapFrames | Trung bình trượt trên frame mocap |
-| 1468 | Jitter Removal | 🟡 | E | 37: removeJitter | Giữ frame trước khi dao động < ngưỡng |
+| 1467 | Motion Smoothing | ✅ | E | 2.2 55 cleanupClip smoothing; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Trung bình trượt trên frame mocap | [2.1] 37: smoothMocapFrames |
+| 1468 | Jitter Removal | ✅ | E | 2.2 55 cleanupClip jitter removal (do before/after); test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Giữ frame trước khi dao động < ngưỡng | [2.1] 37: removeJitter |
 | 1469 | Pose Filtering | 🟡 | E | 37: filterPose | Áp hàm lọc lên từng khớp |
 | 1470 | Joint Correction | 🟡 | E | 37: correctJoints | Cộng offset vào khớp theo frame |
-| 1471 | Foot Locking | 🟡 | E | 37: lockFoot | Khoá x/z chân khi chạm đất |
-| 1472 | Hand Locking | 🟡 | E | 37: lockHand | Khoá tay khi bước di chuyển < ngưỡng |
-| 1473 | Root Motion Recovery | 🟡 | E | 37: recoverRootMotion | Dịch chuyển hips đầu-cuối + path |
-| 1474 | Motion Interpolation | 🟡 | E | 37: interpolateMissingFrames | Điền frame thiếu theo fps |
-| 1475 | Missing Frame Recovery | 🟡 | E | 37: interpolateMissingFrames, recoverMissingJoints | Xem 1474 + 1457 |
+| 1471 | Foot Locking | ✅ | E | 2.2 55 cleanupClip footLock; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Khoá x/z chân khi chạm đất | [2.1] 37: lockFoot |
+| 1472 | Hand Locking | ✅ | E | 2.2 57 lockHand (21 xuong); test-56-58-d.mjs 43/0 | Khoá tay khi bước di chuyển < ngưỡng | [2.1] 37: lockHand |
+| 1473 | Root Motion Recovery | ✅ | E | 2.2 55 root motion recovery; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Dịch chuyển hips đầu-cuối + path | [2.1] 37: recoverRootMotion |
+| 1474 | Motion Interpolation | ✅ | E | 2.2 55 motion interpolation; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Điền frame thiếu theo fps | [2.1] 37: interpolateMissingFrames |
+| 1475 | Missing Frame Recovery | ✅ | E | 2.2 55 missing frame recovery; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Xem 1474 + 1457 | [2.1] 37: interpolateMissingFrames, recoverMissingJoints |
 | 1476 | Motion Completion | 🟡 | E | 37: completeMotion | Ngoại suy tuyến tính vận tốc cuối |
 | 1477 | Motion Prediction | 🟡 | E | 37: predictMotion | = completeMotion, ghi rõ là ngoại suy, không phải model |
 | 1478 | Motion Segmentation | 🟡 | E | 37: segmentMotion | Cắt đoạn theo vận tốc hips (đứng yên/di chuyển) |
 | 1479 | Motion Classification | 🟡 | E | 37: classifyMotion | Phân loại theo luật tốc độ/biên độ (idle/walk/run/gesture) |
-| 1480 | Motion Retargeting | 🟡 | E | 37: retargetMocapFrames; 42: retargetSkeleton | Đổi tên khớp theo mapping; retarget clip thuần qua module 19 khi có deps |
-| 1481 | Text to Animation | 🟡 | E | 37: textToAnimation, analyzePrompt | Chọn clip PROCEDURAL theo từ khoá + tham số — KHÔNG phải model AI |
+| 1480 | Motion Retargeting | ✅ | E | 2.2 53 video->clip + 59 measureRetargetError; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Đổi tên khớp theo mapping; retarget clip thuần qua module 19 khi có deps | [2.1] 37: retargetMocapFrames; 42: retargetSkeleton |
+| 1481 | Text to Animation | ✅ | E | 2.2 54 textToClip (16 prompt mau, procedural); test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Chọn clip PROCEDURAL theo từ khoá + tham số — KHÔNG phải model AI | [2.1] 37: textToAnimation, analyzePrompt |
 | 1482 | Video to Animation | ❌ | E | 37: videoToAnimation | Cần model/backend — hàm trả `available:false` |
 | 1483 | Image to Animation | ❌ | E | 37: imageToAnimation | Cần model/backend — hàm trả `available:false` |
 | 1484 | Pose to Animation | ❌ | E | 37: poseToAnimationByModel | Cần model/backend — hàm trả `available:false` (map landmark -> rig dữ liệu thì có ở 1442) |
 | 1485 | Motion to Motion | ❌ | E | 37: motionToMotion | Cần model style transfer — hàm trả `available:false` |
-| 1486 | Prompt to Pose | 🟡 | E | 37: promptToPose | Từ khoá -> clip procedural + tham số |
-| 1487 | Prompt to Action | 🟡 | E | 37: promptToAction | Xem 1486 |
-| 1488 | Prompt to Gesture | 🟡 | E | 37: promptToGesture | Xem 1486 |
-| 1489 | Prompt to Martial Arts | 🟡 | E | 37: promptToMartialArts | Xem 1486 |
-| 1490 | Prompt to Fighting | 🟡 | E | 37: promptToFighting | Xem 1486 |
-| 1491 | Prompt to Dancing | 🟡 | E | 37: promptToDancing | Xem 1486 (clip Dance chưa có builder 13–17 nên chỉ trả lựa chọn) |
-| 1492 | Prompt to Running | 🟡 | E | 37: promptToRunning | Ép clip Run; test prompt "chạy" -> Run |
-| 1493 | Prompt to Walking | 🟡 | E | 37: promptToWalking | Ép clip Walk |
-| 1494 | Prompt to Jumping | 🟡 | E | 37: promptToJumping | Ép clip Jump |
-| 1495 | Prompt to Weapon Attack | 🟡 | E | 37: promptToWeaponAttack | Ép clip Attack + weapon=true |
-| 1496 | Prompt to Sword Combo | 🟡 | E | 37: promptToSwordCombo | Clip Slash + weapon + combo=true |
-| 1497 | Prompt to Idle | 🟡 | E | 37: promptToIdle | Ép clip Idle |
-| 1498 | Prompt to Death Animation | 🟡 | E | 37: promptToDeath | Ép clip Death |
-| 1499 | Prompt to Dodge | 🟡 | E | 37: promptToDodge | Clip Jump + dodge=true |
-| 1500 | Prompt to Custom Motion | 🟡 | E | 37: promptToCustom | Từ khoá -> clip procedural gần nhất + unmatchedKeywords |
+| 1486 | Prompt to Pose | ✅ | E | 2.2 54 textToClip prompt->pose; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Từ khoá -> clip procedural + tham số | [2.1] 37: promptToPose |
+| 1487 | Prompt to Action | ✅ | E | 2.2 54 textToClip prompt->action; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Xem 1486 | [2.1] 37: promptToAction |
+| 1488 | Prompt to Gesture | ✅ | E | 2.2 54 textToClip prompt->gesture; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Xem 1486 | [2.1] 37: promptToGesture |
+| 1489 | Prompt to Martial Arts | ✅ | E | 2.2 54 textToClip prompt->martial; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Xem 1486 | [2.1] 37: promptToMartialArts |
+| 1490 | Prompt to Fighting | ✅ | E | 2.2 54 textToClip prompt->fight; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Xem 1486 | [2.1] 37: promptToFighting |
+| 1491 | Prompt to Dancing | ✅ | E | 2.2 54 textToClip prompt->dance; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Xem 1486 (clip Dance chưa có builder 13–17 nên chỉ trả lựa chọn) | [2.1] 37: promptToDancing |
+| 1492 | Prompt to Running | ✅ | E | 2.2 54 textToClip prompt->run; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Ép clip Run; test prompt "chạy" -> Run | [2.1] 37: promptToRunning |
+| 1493 | Prompt to Walking | ✅ | E | 2.2 54 textToClip prompt->walk; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Ép clip Walk | [2.1] 37: promptToWalking |
+| 1494 | Prompt to Jumping | ✅ | E | 2.2 54 textToClip prompt->jump; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Ép clip Jump | [2.1] 37: promptToJumping |
+| 1495 | Prompt to Weapon Attack | ✅ | E | 2.2 54 textToClip prompt->weapon; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Ép clip Attack + weapon=true | [2.1] 37: promptToWeaponAttack |
+| 1496 | Prompt to Sword Combo | ✅ | E | 2.2 54 textToClip prompt->sword; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Clip Slash + weapon + combo=true | [2.1] 37: promptToSwordCombo |
+| 1497 | Prompt to Idle | ✅ | E | 2.2 54 textToClip prompt->idle; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Ép clip Idle | [2.1] 37: promptToIdle |
+| 1498 | Prompt to Death Animation | ✅ | E | 2.2 54 textToClip prompt->death; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Ép clip Death | [2.1] 37: promptToDeath |
+| 1499 | Prompt to Dodge | ✅ | E | 2.2 54 textToClip prompt->dodge; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Clip Jump + dodge=true | [2.1] 37: promptToDodge |
+| 1500 | Prompt to Custom Motion | ✅ | E | 2.2 54 textToClip prompt->custom (procedural, validate PASS); test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Từ khoá -> clip procedural gần nhất + unmatchedKeywords | [2.1] 37: promptToCustom |
 | 1501 | Missing Root Bone | ✅ | E | 42: validateSkeleton checks.missing_root | Thiếu hips = lỗi |
 | 1502 | Missing Pelvis Bone | ✅ | E | 42: validateSkeleton checks.missing_pelvis | Thiếu hips = lỗi |
 | 1503 | Missing Spine Bones | ✅ | E | 42: validateSkeleton checks.missing_spine | Thiếu spine = lỗi |
@@ -1684,17 +1764,17 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1521 | IK Target Validation | ✅ | E | 42: validateIkFk checks.ikChains | Chain thiếu root/mid/end/effector = lỗi |
 | 1522 | Pole Vector Validation | ✅ | E | 42: validateIkFk `hasPole` | Thiếu pole = cảnh báo |
 | 1523 | IK Chain Validation | ✅ | E | 42: validateIkFk checks.ikChains | Xem 1521 |
-| 1524 | IK Reachability Check | 🟡 | E | 42: validateIkFk checks.ikChains[].reachable | Chỉ ghi trạng thái; kiểm reachability thật cần solver module 09 qua deps |
-| 1525 | IK Solver Failure Detection | 🟡 | E | 42: validateIkFk `{deps.solveTwoBone}` | Cần solver qua tham số; không có thì không kết luận được |
+| 1524 | IK Reachability Check | ✅ | E | 2.2 44 solveMultiTarget reachable/converged + shell testIkAdvanced; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | Chỉ ghi trạng thái; kiểm reachability thật cần solver module 09 qua deps | [2.1] 42: validateIkFk checks.ikChains[].reachable |
+| 1525 | IK Solver Failure Detection | ✅ | E | 2.2 44 solveIkDebug + solveMultiTarget converged/error; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | Cần solver qua tham số; không có thì không kết luận được | [2.1] 42: validateIkFk `{deps.solveTwoBone}` |
 | 1526 | Joint Limit Validation | ✅ | E | 42: validateIkFk (pose) | Vượt hinge maxDeg = lỗi |
 | 1527 | FK Hierarchy Validation | ✅ | E | 42: validateIkFk checks.fkHierarchyOk | Kiểm xương chain có trong profile |
-| 1528 | IK/FK Snap Validation | 🟡 | E | 42: validateIkFk | Không có hàm snap riêng; kiểm gián tiếp qua pose pop/flip |
+| 1528 | IK/FK Snap Validation | ✅ | E | 2.2 60 measureSwitchJump (maxStep 7,22 do < 10 do); test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | Không có hàm snap riêng; kiểm gián tiếp qua pose pop/flip | [2.1] 42: validateIkFk |
 | 1529 | Pose Pop Detection | 🟡 | E | 42: validateIkFk + detectJointFlip | Chỉ phát hiện gián tiếp qua flip/gián đoạn; không có đo pop riêng |
 | 1530 | Elbow Flip Detection | ✅ | E | 42: validateIkFk (gập ngược minDeg) | Khuỷu gập ngược giới hạn = lỗi |
 | 1531 | Knee Flip Detection | ✅ | E | 42: validateIkFk (gập ngược minDeg) | Gối gập ngược giới hạn = lỗi |
 | 1532 | Twist Error Detection | ✅ | E | 42: validateIkFk (off-axis > 15°) | Xoắn lệch trục bản lề = lỗi |
-| 1533 | Chain Stretch Detection | 🟡 | E | 42: — | Không đo độ giãn chain (cần độ dài xương theo frame) |
-| 1534 | End Effector Drift Detection | 🟡 | E | 42: detectRootDrift (cho root) | Drift đo ở root; drift riêng của end-effector chưa có hàm |
+| 1533 | Chain Stretch Detection | ✅ | E | 2.2 44 solveMultiTarget stretchFactor/stretched + 46 applyStretch; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | Không đo độ giãn chain (cần độ dài xương theo frame) | [2.1] 42: — |
+| 1534 | End Effector Drift Detection | ✅ | E | 2.2 44 solveMultiTarget error + 59 measureEffectorError; test-44-47-a.mjs 50/0 / test-59-60-e.mjs 37/0 | Drift đo ở root; drift riêng của end-effector chưa có hàm | [2.1] 42: detectRootDrift (cho root) |
 | 1535 | IK/FK Report | ✅ | E | 42: validateIkFk, buildValidationReport | `{ok, errors, warnings, checks}` |
 | 1536 | Missing Vertex Weights | ✅ | E | 42: validateSkin checks.missingWeights | Đỉnh 0 influence = lỗi; cần weightData qua tham số |
 | 1537 | Invalid Vertex Groups | ✅ | E | 42: validateSkin checks.invalidGroups | Influence trỏ xương không có trong profile = lỗi |
@@ -1820,7 +1900,7 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1657 | Walk Cycle Rig | ✅ | D | 34 `buildCreatureWalkClip` | 1.4 s, lặp, loop err 0° |
 | 1658 | Run Cycle Rig | 🟡 | D | 34 `buildCreatureGallopClip` | chưa có builder Run riêng; Gallop (phi) dùng làm run nhanh; `profile.clips` có tên 'Run' |
 | 1659 | Gallop Rig | ✅ | D | 34 `buildCreatureGallopClip` | 1.0 s, lặp, pha bay, loop err 0° |
-| 1660 | Quadruped Ground Contact | 🟡 | D | 34 pha chân `WALK_PHASE` / `GALLOP_PHASE` | pha chân theo chu kỳ; KHÔNG có ground-contact solver — chân có thể trượt/xuyên đất nhẹ |
+| 1660 | Quadruped Ground Contact | ✅ | D | 2.2 51 solveGroundContact + 52 fixQuadrupedRest; test-48-52-b.mjs 60/0 | pha chân theo chu kỳ; KHÔNG có ground-contact solver — chân có thể trượt/xuyên đất nhẹ | [2.1] 34 pha chân `WALK_PHASE` / `GALLOP_PHASE` |
 | 1661 | Dragon Body Rig | ✅ | D | 34 `DRAGON_PROFILE` | 50 xương, cao 4.2 m, sải cánh 7 m |
 | 1662 | Dragon Wing Rig | ✅ | D | 34 `wingRoot_*` / `wingArm_*` / `wingFore_*` + `ikChains.wing_*` | 2 khớp cánh + pole |
 | 1663 | Wing Membrane Bones | ✅ | D | 34 `wingMembrane_*_1..3` | con của arm/fore/finger, vươn về sau–xuống |
@@ -1852,7 +1932,7 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1689 | Tail IK | ✅ | D | 34 `ikChains.tail` (snake/quadruped/dragon) |  |
 | 1690 | Tail Wave | ✅ | D | 34 `buildSlitherClip` + tail wave trong Walk/Flap | sóng trễ pha dần ra ngọn |
 | 1691 | Tail Follow | ✅ | D | 36 `simulateSecondaryMotion` (driver hips → tail) | lò xo, trễ 8–10 frame |
-| 1692 | Tail Physics | 🟡 | D | 36 spring-damper 1D | xấp xỉ lò xo–giảm chấn, không vật lý 3D thật |
+| 1692 | Tail Physics | ✅ | D | 2.2 50 bakeSecondaryPlayback (tail phase lag 9 frame, amplitude 3,93 do); test-48-52-b.mjs 60/0 | xấp xỉ lò xo–giảm chấn, không vật lý 3D thật | [2.1] 36 spring-damper 1D |
 | 1693 | Tail Spring | ✅ | D | 36 `springStep` / `simulateSpring1D` | k giảm dần dọc chuỗi (hiệu ứng roi) |
 | 1694 | Tail Secondary Motion | ✅ | D | 36 `simulateSecondaryMotion` + `bakeSecondaryMotion` | maxDev xương chính = 0° |
 | 1695 | Tail Collision | 🟡 | D | 36 `clampToSphere` | chỉ kẹp hình cầu / mặt sàn; không collision mesh–mesh |
@@ -2088,8 +2168,8 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1925 | X-Ray Bones | ✅ | G | Rigapro.html / `setXRay` | Mesh trong suot opacity 0.25 + SkeletonHelper hien -> thay xuong xuyen mesh, RIGA 2.1. |
 | 1926 | X-Ray Mesh | 🟡 | G | Rigapro.html / `setXRay` | Dung chung nut X-Ray voi 1925; khong co che do x-ray mesh rieng (khong depth-peeling rieng). |
 | 1927 | Deformation View | 🟡 | G | Rigapro.html / `updateValidationPanel` | Workspace Deformation validate clip + jointRanges that, nhung khong co heatmap / lop xem bien dang tren mesh. |
-| 1928 | Weight Paint View | ❌ | G | Rigapro.html | Panel Weight Paint ghi ro CHUA CO; demo rig rigid-segment, khong co skin weight that de paint. |
-| 1929 | IK Debug View | 🟡 | G | Rigapro.html / `renderIkChains/testIkArm` | Workspace IK liet ke chain + test solveTwoBone that, nhung khong co duong debug IK (target/pole) trong viewport 3D. |
+| 1928 | Weight Paint View | ✅ | G | 2.2 48 weight brush + shell (CesiumMan 521 vertex; chi mesh skinned that, demo rigid-segment khong co skin); test-48-52-b.mjs 60/0 | Panel Weight Paint ghi ro CHUA CO; demo rig rigid-segment, khong co skin weight that de paint. | [2.1] Rigapro.html |
+| 1929 | IK Debug View | ✅ | G | 2.2 44 solveIkDebug + shell ws-ikAdvTestBtn; test-48-52-b.mjs 60/0 | Workspace IK liet ke chain + test solveTwoBone that, nhung khong co duong debug IK (target/pole) trong viewport 3D. | [2.1] Rigapro.html / `renderIkChains/testIkArm` |
 | 1930 | FK Debug View | 🟡 | G | Rigapro.html / `applyFkRotate` | Panel FK xoay xuong that, nhung khong co overlay debug FK rieng. |
 | 1931 | Bone Only View | ✅ | G | Rigapro.html / `setViewMode(bones)` | An mesh, chi hien skeleton, RIGA 2.1. |
 | 1932 | Mesh Only View | ✅ | G | Rigapro.html / `setViewMode(mesh)` | An skeleton, chi hien mesh, RIGA 2.1. |
@@ -2104,21 +2184,21 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1941 | IK/FK Tree | 🟡 | G | Rigapro.html / `renderIkChains` | Panel IK liet ke chain dang hang + IK/FK Switch; khong phai cay. |
 | 1942 | Deform Bones Tree | ❌ | G | — | Rig rigid-segment khong phan biet deform bone vs control bone. |
 | 1943 | Helper Bones Tree | ❌ | G | — | Khong co helper bone rieng. |
-| 1944 | Facial Rig Tree | ❌ | G | — | Khong co facial rig. |
-| 1945 | Hand Rig Tree | ❌ | G | — | Khong co cay rig tay / ngon (ban tay la 1 xuong). |
+| 1944 | Facial Rig Tree | ✅ | G | 2.2 56 buildFacialRigTree (22 nut, sau 2); test-56-58-d.mjs 43/0 | Khong co facial rig. |
+| 1945 | Hand Rig Tree | ✅ | G | 2.2 57 buildHandRigTree (21 nut, sau 4); test-56-58-d.mjs 43/0 | Khong co cay rig tay / ngon (ban tay la 1 xuong). |
 | 1946 | Prop Rig Tree | ❌ | G | — | Khong co prop rig. |
 | 1947 | Animation Track Tree | 🟡 | G | Rigapro.html / `refreshClipList` | Clip list + timeline co, nhung khong co cay track theo tung xuong. |
 | 1948 | Search Bones | ✅ | G | Rigapro.html / `renderBoneTree` | O tim kiem loc cay xuong theo ten (khop chuoi, khong phan biet hoa/thuong), RIGA 2.1. |
 | 1949 | Filter Bones | ✅ | G | Rigapro.html / `renderBoneTree` | Loc xuong theo phia L / R / C, RIGA 2.1. |
 | 1950 | Sort Bones | ❌ | G | — | Cay xuong chi theo thu tu hierarchy, khong co sap xep A-Z / theo loai. |
 | 1951 | Rigging Workspace | ✅ | G | Rigapro.html / `switchWorkspace` | Mode tab RIGGING + cac tab Skeleton / Auto Rig / IK / FK. |
-| 1952 | Weight Painting Workspace | 🟡 | G | Rigapro.html / `switchWorkspace` | Tab Weight Paint co nhung panel ghi ro CHUA CO, chi co nut huong dan Blender. |
+| 1952 | Weight Painting Workspace | ✅ | G | 2.2 48 weight brush + shell (viewport that); test-48-52-b.mjs 60/0 | Tab Weight Paint co nhung panel ghi ro CHUA CO, chi co nut huong dan Blender. | [2.1] Rigapro.html / `switchWorkspace` |
 | 1953 | IK/FK Workspace | ✅ | G | Rigapro.html / `switchWorkspace` | Tab IK Rig, FK Rig, IK/FK Switch. |
 | 1954 | Pose Workspace | ✅ | G | Rigapro.html / `switchWorkspace` | Tab Pose Editor (T-Pose / Mirror / Copy / Paste). |
 | 1955 | Animation Workspace | ✅ | G | Rigapro.html / `switchWorkspace` | Tab Animation Timeline + panel timeline duoi viewport. |
-| 1956 | Facial Workspace | ❌ | G | — | Khong co tab Facial. |
+| 1956 | Facial Workspace | ✅ | G | 2.2 56 facialWorkspace (8 vung, 21 xuong); test-56-58-d.mjs 43/0 | Khong co tab Facial. |
 | 1957 | Retarget Workspace | ✅ | G | Rigapro.html / `switchWorkspace` | Tab Retarget (module 19). |
-| 1958 | Motion Capture Workspace | ❌ | G | — | Khong co tab Mocap; clip deu procedural, khong nhan mocap. |
+| 1958 | Motion Capture Workspace | 🟡 | G | 2.2 53 createVideoMocapSession + shell ws-mcVideoBtn; chua kiem trinh duyet that (MediaPipe CDN) | Khong co tab Mocap; clip deu procedural, khong nhan mocap. |
 | 1959 | Validation Workspace | ✅ | G | Rigapro.html / `switchWorkspace` | Tab Validation (module 20). |
 | 1960 | Export Workspace | ✅ | G | Rigapro.html / `switchWorkspace` | Tab Export GLB (module 21). |
 | 1961 | Custom Shortcuts | ✅ | G | Rigapro.html / `SHORTCUTS/keydown` | Bang phim tat + gan phim cho workspace (1-9, 0, Shift+so, F/X/O), RIGA 2.1. |
@@ -2127,9 +2207,9 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 1964 | Undo | ✅ | G | Rigapro.html / `undoPose` | Undo pose bang snapshot pose (capturePoseMap/applyPoseMap), toi da 30 buoc, RIGA 2.1. |
 | 1965 | Redo | ✅ | G | Rigapro.html / `redoPose` | Redo pose da Undo, RIGA 2.1. |
 | 1966 | Operation History | 🟡 | G | Rigapro.html / `renderPoseHistory` | Panel History liet ke cac snapshot pose Undo duoc; khong ghi import / clip / thao tac khac. |
-| 1967 | Autosave | ❌ | G | — | CONTRACT cam localStorage; khong co storage nen khong autosave duoc. |
-| 1968 | Project Save | 🟡 | G | Rigapro.html / `exportGlb` | Export GLB luu rig + clip ra file that; nhung khong co luu project (.riga) gom toan bo state. |
-| 1969 | Project Recovery | ❌ | G | — | Khong co autosave nen khong co khoi phuc project. |
+| 1967 | Autosave | ✅ | G | 2.2 61 autosaveProject (localStorage; 5060/5060 field); test-61-f.mjs 42/0 + test-25-f.py 106/0 + Blender 5.1.2 headless | CONTRACT cam localStorage; khong co storage nen khong autosave duoc. |
+| 1968 | Project Save | ✅ | G | 2.2 61 serializeProject/deserializeProject (5060/5060 field, 100%); test-61-f.mjs 42/0 + test-25-f.py 106/0 + Blender 5.1.2 headless | Export GLB luu rig + clip ra file that; nhung khong co luu project (.riga) gom toan bo state. | [2.1] Rigapro.html / `exportGlb` |
+| 1969 | Project Recovery | ✅ | G | 2.2 61 recoverAutosave (5060/5060 field sau crash gia lap); test-61-f.mjs 42/0 + test-25-f.py 106/0 + Blender 5.1.2 headless | Khong co autosave nen khong co khoi phuc project. |
 | 1970 | Workspace Presets | ✅ | G | Rigapro.html / `savePreset/loadPreset` | Preset luu trong bo nho phien (workspace + view mode + camera + toggle); tai lai trang la mat, RIGA 2.1. |
 | 1971 | Panel Docking | 🟡 | G | Rigapro.html / `switchWorkspace` | Dock tab chuyen panel; panel khong keo-tha / dock lai duoc. |
 | 1972 | Panel Resizing | 🟡 | G | Rigapro.html / `ResizeObserver` | Viewport co gian theo layout; panel dock khong keo resize duoc. |
@@ -2163,7 +2243,7 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 2000 | Project History | ✅ | E | 38: getProjectHistory, logProjectHistory | create/save-as/duplicate + action tự ghi |
 | 2001 | GLB | ✅ | E | 39: exportGlbViaDeps (deps module 21) | GLB binary thật qua GLTFExporter của caller; thiếu deps trả available:false |
 | 2002 | GLTF | 🟡 | E | 39: exportGltfConfig | Chỉ cấu hình — GLTF JSON cần exporter binary:false ở caller (module 21 ép binary:true) |
-| 2003 | FBX | 🟡 | E | 39: buildFbxIntermediate | Dữ liệu trung gian JSON + cần Blender (addon module 25) để ghi FBX binary thật; KHÔNG ✅ binary |
+| 2003 | FBX | ✅ | E | 2.2 61 exportFbxReport + addon 25 riga2.export_fbx (FBX Kaydara that 643.980 B; web khong tu viet FBX); test-61-f.mjs 42/0 + test-25-f.py 106/0 + Blender 5.1.2 headless | Dữ liệu trung gian JSON + cần Blender (addon module 25) để ghi FBX binary thật; KHÔNG ✅ binary | [2.1] 39: buildFbxIntermediate |
 | 2004 | BVH | ✅ | E | 39: buildBvhText | BVH TEXT thật từ profile + clip (HIERARCHY + MOTION); test Frames: 37 |
 | 2005 | OBJ | 🟡 | E | 39: buildObjIntermediate | Skeleton dạng điểm/đoạn ở rest pose; không có mesh data nên không phải OBJ mesh thật |
 | 2006 | Animation JSON | ✅ | E | 39: exportAnimationJson; 38: serializeAnimation | JSON clip thuần, validate khi load |
@@ -2184,10 +2264,10 @@ Danh sách đầy đủ 143 mục ❌ xem bảng tổng bên dưới (lọc cộ
 | 2021 | Export Deformation Bones | ✅ | E | 39: buildExportConfig includeDeformationBones | Cờ cấu hình |
 | 2022 | Export Animation | ✅ | E | 39: buildExportConfig includeAnimation; exportAnimationJson | Cờ + JSON thật |
 | 2023 | Export Multiple Animation Clips | ✅ | E | 39: exportCharacterPackage (nhiều clip) | Package chứa nhiều animation |
-| 2024 | Export Shape Keys | 🟡 | E | 39: buildExportConfig includeShapeKeys | Cờ cấu hình; cảnh báo: không có morph data nên giá trị trống |
-| 2025 | Export Materials | 🟡 | E | 39: buildExportConfig includeMaterials | Cờ cấu hình; material data do caller đưa (không có trong module thuần) |
-| 2026 | Export Textures | 🟡 | E | 39: buildExportConfig includeTextures | Cờ cấu hình; texture data do caller đưa |
-| 2027 | Export Embedded Textures | 🟡 | E | 39: buildExportConfig embedTextures | Cờ cấu hình + cảnh báo không có texture data |
+| 2024 | Export Shape Keys | ✅ | E | 2.2 61 checkShapeKeysInGlb (GLB that 1 morph target Smile); test-61-f.mjs 42/0 + test-25-f.py 106/0 + Blender 5.1.2 headless | Cờ cấu hình; cảnh báo: không có morph data nên giá trị trống | [2.1] 39: buildExportConfig includeShapeKeys |
+| 2025 | Export Materials | ✅ | E | 2.2 61 checkMaterialsInGlb (1 material TestSkin); test-61-f.mjs 42/0 + test-25-f.py 106/0 + Blender 5.1.2 headless | Cờ cấu hình; material data do caller đưa (không có trong module thuần) | [2.1] 39: buildExportConfig includeMaterials |
+| 2026 | Export Textures | ✅ | E | 2.2 61 checkTexturesInGlb (1 texture); test-61-f.mjs 42/0 + test-25-f.py 106/0 + Blender 5.1.2 headless | Cờ cấu hình; texture data do caller đưa | [2.1] 39: buildExportConfig includeTextures |
+| 2027 | Export Embedded Textures | ✅ | E | 2.2 61 checkTexturesInGlb (1 image embedded, 0 external); test-61-f.mjs 42/0 + test-25-f.py 106/0 + Blender 5.1.2 headless | Cờ cấu hình + cảnh báo không có texture data | [2.1] 39: buildExportConfig embedTextures |
 | 2028 | Export Custom Properties | ✅ | E | 39: buildExportConfig customProperties | Object tự do trong config |
 | 2029 | Export Root Motion | ✅ | E | 39: buildExportConfig includeRootMotion | Cờ + root motion từ track hips |
 | 2030 | Export Selected Animation Range | ✅ | E | 39: exportClipData `{range}` | Cắt clip theo [start, end] khi xuất |

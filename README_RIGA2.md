@@ -23,12 +23,12 @@
 | Không có Blender addon | Addon Blender 5.1: armature + IK + pole + IK_FK + Idle procedural (25) |
 | Test tay | Harness test Node 26: 89 test, chạy không cần trình duyệt |
 
-## 2. Module 01–26 làm gì
+## 2. Module 01–61 làm gì
 
 Tất cả module thuần ở `js/riga2/`, ES module, 1 file 1 trách nhiệm, header ghi rõ
 giới hạn. Module thuần (01–11, 13–21) **không import DOM, không import `three`**
-(trừ 21 nhận THREE qua tham số); UI chỉ ở 22, 23. Trạng thái dưới đây đo lúc
-nhóm E bàn giao (2026-12-01 ~23:55 +07) — các module 01–24 do các nhóm khác
+(trừ 21 nhận THREE qua tham số); UI chỉ ở 22, 23. Module 44–61 là vòng 2.2
+(2026-12-02). Trạng thái dưới đây đo lúc nhóm E bàn giao (2026-12-01 ~23:55 +07) — các module 01–24 do các nhóm khác
 giao song song, nhóm E chỉ kiểm lại bằng harness 26 (89 passed, 0 failed).
 
 | # | File | Làm gì |
@@ -39,7 +39,7 @@ giao song song, nhóm E chỉ kiểm lại bằng harness 26 (89 passed, 0 faile
 | 04 | `04-profiles-quadruped.js` | Profile quadruped: 23 xương, cao 0,9 m. Clips: Idle, Walk, Run, Gallop, Pounce, Hurt, Death. |
 | 05 | `05-profiles-monster.js` | Profile monster: 38 xương, cao 2,4 m (+ đuôi, sừng, hàm). Clips: Idle, Walk, Run, Attack, Slam, Roar, TailSwipe, Hurt, Death. |
 | 06 | `06-profiles-nonhuman.js` | 3 profile nonhuman: chibi (19 xương, 1,0 m), reptile (23 xương, 0,45 m), spider (21 xương, 0,45 m). `validateProfile(profile)` nhận profile làm đối số, có `validateAll()`. |
-| 07 | `07-measure-landmarks.js` | `measureLandmarks(meshBounds)` → `{heightM, shoulderY, hipY, landmarks, warnings[]}` từ bounding box + từng part (head/torso/arm_L/leg_L…). |
+| 07 | `07-measure-landmarks.js` | `measureLandmarks(meshBounds)` → `{heightM, shoulderY, hipY, landmarks, warnings[]}` từ bounding box + từng part (head/torso/arm_L/leg_L…). **2.2: sửa tận gốc lệch dấu L/R** — thêm `sideSign`/`SIDE_SIGN = {L: −1, R: 1}`, `_L` luôn ở −X (test hồi quy `tests/test-07-regression.mjs` 35/0). |
 | 08 | `08-autorig-place.js` | `placeBones(profile, landmarks)` + `autoRig(profile, meshBounds)` = measure (07) + place một bước; chuẩn hoá chiều cao về `profile.heightM`; xương không có landmark giữ vị trí profile + warning, không đoán mò. |
 | 09 | `09-ik-solver.js` | `solveTwoBone(root, mid, end, target, pole, lenA, lenB)` → `{midPos, endPos, reachable, clamped, elbowAngleDeg}`; `fabrik()`; `ccd()`. Toán thuần. |
 | 10 | `10-ikfk-blend.js` | `blendIkFk(fkPose, ikPose, t)` nội suy Euler theo t 0..1; `ikToFk(chain, target, pole, lengths)` và `fkToIk(pose, chain)` — **chú ý thứ tự đối số: `fkToIk(pose, chain)`**, snap trả `{pose, maxDeviationDeg}` (≤ 2° mới đạt). |
@@ -53,12 +53,30 @@ giao song song, nhóm E chỉ kiểm lại bằng harness 26 (89 passed, 0 faile
 | 18 | `18-smoothing-secondary.js` | `catmullRomSmooth(values, times, opts)` (giữ 2 đầu mút), `bakeClip(clip, fps)`, `addSecondaryMotion(clip, profile, {tailLag, earLag})` — trễ pha đuôi/tai/sừng. |
 | 19 | `19-retarget.js` | `buildBoneMap(src, dst)`, `retargetClip(clip, src, dst)` (đổi tên track + scale biên độ theo tỉ lệ xương/chiều cao), `checkLeftRight(map)` phát hiện đảo L/R, `retargetPose`. |
 | 20 | `20-validate-deform.js` | `jointAngleDeg`, `hingeTwistDeg`, `travelDistance`, `validateClip(clip, profile)` → `{ok, flags[], wristTravelM, footTravelM, tailTravelM, jointRanges}`. Quy tắc: travel cổ tay/bàn chân ≈ 0 trên clip phải cử động tay/chân = FAIL (limb-dead); góc khuỷu/gối vượt hinge limit = flag; twist > 15° = flag. Chuỗi chi lấy từ `profile.ikChains` (không chỉ tên human) — xem mục 9 về giới hạn hinge non-human. |
-| 21 | `21-export-glb.js` | `plainClipToThreeClip(THREE, clip)`, `threeClipToPlain(clip)`, `exportGlb(THREE, GLTFExporter, root, clips)`, `validateExportedGlb(buffer)`. THREE/Exporter nhận qua tham số, không import cứng. Euler ↔ quaternion theo XYZ chuẩn three.js. |
+| 21 | `21-export-glb.js` | `plainClipToThreeClip(THREE, clip)`, `threeClipToPlain(clip)`, `exportGlb(THREE, GLTFExporter, root, clips)`, `validateExportedGlb(buffer)`. THREE/Exporter nhận qua tham số, không import cứng. Euler ↔ quaternion theo XYZ chuẩn three.js. **2.2: sửa bug track `.hips.quaternion`** (dấu chấm đầu làm three r187 `PropertyBinding` không bind được → clip procedural xuất GLB 0 channel, không cử động; nay tên track không dấu chấm, xuất 15 channel, test `tests/test-21-regression.mjs` 7/0). |
 | 22 | `22-ui-ikfk.js` | Panel IK/FK cho `riga2.html`: `buildIkFkPanel(document, state, callbacks)` (slider blend, nút IK↔FK, nút snap FK từ IK), `updateIkFkPanel`. Chỉ tạo DOM khi được gọi; thiếu callback thì no-op. |
 | 23 | `23-ui-profiles.js` | Panel plan + clip: `buildProfilePanel(document, profiles, callbacks)`, `buildClipList(document, clips, onSelect)`, `updateProfilePanel`, `normalizeProfiles`. Chỉ tạo DOM khi được gọi. |
 | 24 | `24-demo-rigs.js` | `buildDemoRigData(profileId)` (dữ liệu thuần), `buildDemoRig(THREE, profileId)` → `THREE.Group`, `DEMO_PROFILES`. Rigid-segment: capsule + sphere khớp trên `THREE.Bone` — không skin, không weight. |
-| 25 | `25-blender-addon.py` | **Blender 5.1 addon/script Python** (nhóm E) — xem mục 6. |
+| 25 | `25-blender-addon.py` | **Blender 5.1 addon/script Python** (nhóm E) — xem mục 6. **2.2: lên 3.463 dòng** (v2.2.0, thêm operator `riga2.export_fbx` + F.7), test `tests/test-25-f.py` 106/0, smoke Blender 5.1.2 headless PASS. |
 | 26 | `26-tests.js` + `run-tests.mjs` | **Harness test Node** (nhóm E) — xem mục 5. |
+| 44 | `44-ik-advanced.js` | IK target nâng cao: `solveMultiTarget`, `solveWeightedIk`, `solveHierarchicalIk`, `solvePositionRotationIk`, `createIkTargetAdvanced` (offset/weight/influence/rotationDeg/scale/space), `createIkSettings` (tolerance/stretch), `solveIkDebug`, keyframe target/weight, target path. |
+| 45 | `45-pole-advanced.js` | Pole vector nâng cao: `autoPolePlacement`, `detectPoleFlip`/`correctPoleFlip`, `shoulderPole`/`wristPole`, lock/rotate/delete pole, keyframe pole. |
+| 46 | `46-ik-constraints.js` | IK constraints: `applyJointLimitsToChain`, `applyStretch`, `preventJointFlip`, `preventOverextension`, `clampWristAngle`/`clampAnkleAngle`, `preserveJointOrientation`, `chainInfluence`. |
+| 47 | `47-ik-special.js` | IK đặc biệt: `solveSpineIk`/`solveFlexibleSpineIk`/`solveSplineIk`/`solveTailIk`/`solveTentacleIk`/`solveRopeIk`, `solveGroundContactIk`/`solveFootPlantIk`/`solveHandPlantIk`/`solveWallContactIk`, `solveTwoHandWeaponIk`, `solveObjectGrabIk`, `solveLookAtIk`, `solveBalanceIk`, `solveNeckHeadIk`, `solveFingerIk`, `solveToeIk`, `solveWholeBodyIk`, `createIkAnimationLibrary`, `bakeIkToClip`. `mocapIkCorrection()` trả `available:false` (cần mocap thật). |
+| 48 | `48-weight-brush.js` | Brush vẽ weight theo chuột: `createWeightBrushSession`, `paintWeightsAtPoint` (raycast thật, world→local qua nghịch đảo `matrixWorld`), normalize, mirror, spacing/accumulation/stabilization/smoothing, pressure (`sizeDynamics`). |
+| 49 | `49-constraint-playback.js` | Constraint nối vào playback: `bakeConstrainedClip` (materialize `positions` cho track xoay-only, tạo track cho xương bị constraint nhưng không có trong clip), `measureConstraintEffect`. Chỉ clip procedural. |
+| 50 | `50-secondary-playback.js` | Secondary áp vào playback: `bakeSecondaryPlayback` (đuôi/tóc/vải rung theo clip). |
+| 51 | `51-ground-contact.js` | Ground contact: `solveGroundContact` (Walk foot slide 0,858→0,0134 m/bước). |
+| 52 | `52-profile-fixes.js` | Profile fixes: `fixQuadrupedRest` (hind feet −0,05/−0,02 m → 0,0 m), `fixNonhumanFrontLegHinge` (dấu gập +1), `applyProfileFixes`. |
+| 53 | `53-mocap-mediapipe.js` | Video import + pose detection qua MediaPipe CDN: `createVideoMocapSession`, `jointFramesToClip`, frame extraction, missing-joint recovery, confidence. **Chưa kiểm trình duyệt thật** (VM headless chặn CDN; test Node skip phần CDN). |
+| 54 | `54-text-anim.js` | Text-to-animation procedural mở rộng: `textToClip` (16 prompt mẫu: võ/múa/đánh kiếm/chạy/nhảy…), ghi rõ procedural, không phải AI model. |
+| 55 | `55-motion-cleanup.js` | Motion cleanup: `cleanupClip` (jitter removal, foot locking, smoothing, root motion, missing frame recovery — đo before/after). |
+| 56 | `56-facial-measure.js` | Facial measure: `generateFacialChains`, `buildFacialRigTree`, blink aperture, jaw angle, lip seal/funnel/roll, facial weight/deformation report. |
+| 57 | `57-hand-finger.js` | Hand/finger: `detectHand`/`detectFingers`, `solveFingertipIK` (CCD, residual 2,3 mm), `fkFingerControl`, `twoHandedWeaponIK`, `handPlanting`, `fingerMapping`, hand contact/weight/skin validation. |
+| 58 | `58-facial-expr.js` | Facial expression: `buildBlinkClip` (2 chớp/6 s), `textToLipSyncClip` (hello → 4 viseme, procedural — KHÔNG phải audio lip sync), `buildFacialTimeline`, `expressionCurve`. `audioLipSyncStatus()` trả `{ok:false}`. |
+| 59 | `59-retarget-measure.js` | Retarget quality: `measureRetargetError`, `measureEffectorError`, `hybridIkFkRetarget` (cải thiện 57,8%), `retargetPreviewAtFrame`. |
+| 60 | `60-timeline-tracks.js` | Timeline tracks: `createTimelineTrack` (ik/fk/weight/event/controller/scale/curves), `createIkFkTransitionTrack`/`createIkFkCurve`/`measureSwitchJump` (maxStep 7,22° < 10°), `removeKey`, `sampleTimelineTrack`. |
+| 61 | `61-export-verify.js` | Export verify + project: `checkShapeKeysInGlb`/`checkMaterialsInGlb`/`checkTexturesInGlb`, `serializeProject`/`deserializeProject` (5060/5060 field), `autosaveProject`/`recoverAutosave`, pose/clip library (sai số 0°). |
 
 Quy ước chung (CONTRACT.md): đơn vị mét, Euler độ thứ tự XYZ; tên xương
 `hips, spine, chest, neck, head, shoulder_L/R, upperArm_L/R, lowerArm_L/R,
@@ -235,8 +253,13 @@ trên VM (VM không có Blender) — chỉ kiểm `py_compile` + chạy ngoài B
 1. **Demo rigid-segment, chưa skin weight thật.** Demo rig là xương + capsule
    + sphere khớp; không có mesh nhân vật, không weight paint. Auto-Rig (07+08)
    đo từ bounding box của demo rig, không đo mesh thật.
-2. **Chưa mocap.** Mọi clip đều procedural (sin/cos + keyframe tay). Không có
-   import BVH/FBV/mocap video.
+2. **Mocap video (mới 2.2, chưa kiểm trình duyệt thật).** Module 53 nhận video
+   user tải lên, trích frame + pose qua MediaPipe CDN, ra clip procedural
+   (đo confidence, missing-joint recovery). **Chưa kiểm được trên trình duyệt
+   thật** vì VM headless chặn CDN (test Node skip phần nạp CDN); nút bấm + báo
+   lỗi rõ ràng đã kiểm. Text-to-anim (module 54) là procedural, ghi rõ không
+   phải AI model. Video/Image/Pose/Motion-to-Animation vẫn ❌ (cần model/backend
+   thật, hàm trả `available:false`).
 3. **Chưa kiểm điện thoại thật / GitHub Pages.** Đã kiểm bằng trình duyệt
    thật trên VM (headless Chromium, 2026-12-01 ~17:08 +07): Three.js r187
    READY, 18/18 module OK, cả 6 plan nạp demo rig + phát clip đặc trưng +
@@ -247,7 +270,11 @@ trên VM (VM không có Blender) — chỉ kiểm `py_compile` + chạy ngoài B
    tại `docs/shots/` (human Walk, monster Slam, quadruped Gallop, chibi
    Waddle, reptile ReptileSlither, spider SpiderWalk). Chưa kiểm cảm ứng
    trên điện thoại thật, chưa kiểm GitHub Pages (repo chưa đẩy).
-4. **Addon Blender chưa chạy trong Blender thật** (xem mục 6).
+4. **Addon Blender đã chạy trong Blender 5.1.2 headless thật trên VM** (smoke
+   PASS: addon nạp, operator đăng ký, rig human 21 xương / 4 IK chain,
+   multi-target IK 4/4 chain, text-to-anim Dance map 10/10, mocap import map
+   17 track; xuất FBX Kaydara thật 643.980 B). Chưa kiểm trên Blender GUI /
+   máy user (user không dùng Blender trên PC).
 5. **Module 22/23 là UI "defensive":** thiếu document/callback thì no-op —
    nút bấm trong panel đó không làm gì nếu caller không đưa callback; shell
    đã đưa đủ callback.
@@ -260,8 +287,16 @@ trên VM (VM không có Blender) — chỉ kiểm `py_compile` + chạy ngoài B
    tại export, không chạy được logic cần THREE thật.
 8. **Phụ thuộc mạng:** Three.js + font lấy từ CDN; offline thì viewport báo
    lỗi rõ, các module local vẫn nạp được (status box sẽ ghi rõ).
-9. **Repo BlenderNew vẫn trống** — chưa đẩy gì lên GitHub; cần user phê duyệt
-   đẩy trước khi mở được từ điện thoại qua GitHub Pages.
+9. **Repo BlenderNew — bản 2.1 ĐÃ ĐẨY thành công** 2026-12-02 ~03:47 +07
+   (commit `22a59299`, 74 file text / 2.181.791 B, verify clone mới 74/74
+   byte-exact, Pages 200 cho cả `Rigapro.html` lẫn `FEATURE_MAP.md`).
+   Nguyên nhân 5 lần 403 trước đó: push-files mặc định dùng tài khoản
+   nguyenvu133 (không có quyền ghi repo của nguyenvu16592bb) — đẩy đúng bằng
+   `--account 8030fb7ff9c74d4eaa38c162bc3bbe09` (nguyenvu16592bb) thì thành
+   công ngay. **Vòng 2.2 KHÔNG đẩy** — chỉ build local + manifest mới
+   (`~/.push-manifests/blendernew-riga22.paths`, 35 file / 1.539.688 B);
+   khi user phê duyệt thì đẩy bổ sung bằng manifest này + cùng `--account`
+   nguyenvu16592bb.
 10. **Rigapro.html — giới hạn đã biết sau kiểm trình duyệt thật trên VM:**
     (a) Rig demo rigid-segment export ra GLB rồi import lại chỉ còn 0 xương
     (không có skin nên GLTFLoader không tạo `Bone`) — clip vẫn phát được
@@ -270,9 +305,23 @@ trên VM (VM không có Blender) — chỉ kiểm `py_compile` + chạy ngoài B
     import nó báo "cần module 20 + một clip đang chạy" thay vì bịa số đo.
     (c) Chain/control set theo plan demo đã chọn — tên xương có thể không
     khớp rig import; IK test và Control Rig báo rõ xương thiếu thay vì
-    crash. (d) Hinge-limit FAIL chỉ gate theo tên human; góc khớp chain
-    non-human chỉ báo trong `jointRanges` (profile và clip đang dùng dấu
-    gập ngược nhau ở chân trước — cần quyết dấu trước khi gate).
+    crash. (d) **ĐÃ SỬA 2.2:** dấu gập chân trước non-human đã thống nhất
+    (+1, module 52 `fixNonhumanFrontLegHinge`, sửa cả profile lẫn clip);
+    hind feet quadruped ở rest đã sửa về 0,0 m (module 52).
+11. **Weight brush — giới hạn bind pose.** Brush vẽ thật trên mesh skinned
+    bình thường (CesiumMan: 1 stroke 521 vertex). Mesh có bind pose tách khỏi
+    pose hiện tại (vd RobotExpressive — tay là SkinnedMesh riêng, thân là
+    mesh cứng, raycast three r187 chỉ test bind pose) cần CPU-skinned raycast
+    — chưa làm; brush chỉ chính xác ở rest pose.
+12. **Constraint bake chỉ trên clip procedural.** Clip import cần chuyển
+    `threeClipToPlain` (module 21) trước khi bake — ngoài phạm vi vòng 2.2.
+13. **Fingertip IK trong shell:** residual 10,2 mm (target ở rìa tầm với,
+    tolerance 5 mm, `reached=false` — báo thật); solver trong module test
+    residual 2,3 mm.
+14. **Demo rigid-segment export GLB nhập lại 0 xương** (không có skin nên
+    GLTFLoader không tạo `Bone`) — vẫn đúng ở 2.2; clip vẫn phát được theo tên
+    node, còn rig skinned thật (Xbot.glb) import đủ 67 xương. Export bone node
+    thật cho demo rigid-segment chưa làm (cần skin giả lập).
 
 ## 9. Đối chiếu Master Feature List (2060 mục) — checklist thiết kế
 
@@ -287,6 +336,22 @@ Ký hiệu: ✅ **Có** (làm xong ở mức dùng được, có kiểm chứng)
 🟡 **Một phần** (chỉ phần ghi rõ mới có; phần còn lại nêu trong cột Ghi chú) ·
 ❌ **Chưa làm** (không có trong bản web này).
 
+### Kết quả vòng RIGA 2.2 (2026-12-02, làm nốt 2.060 mục)
+
+Đối chiếu lại đủ **2.060 mục** trong `FEATURE_MAP.md` (sweep bằng máy,
+`sweep-2.2.py` — 229 mục đổi trạng thái, 0 mismatch): **✅ 1.761 (85,5%) ·
+🟡 251 (12,2%) · ❌ 48 (2,3%) · ✅+🟡 = 2.005 (97,3%)**. Theo Level: Level 1
+✅ 470/630 (74,6%), Level 2 ✅ 639/655 (97,6%), Level 3 (Blender) ✅ 70/70
+(100%), Level 4 ✅ 41/62 (66,1% — 15 🟡, 6 ❌). Theo nhóm: A1 143/200, A2
+239/350, B 239/240, C 455/470, D 192/210, E 373/445, F 70/70, G 50/75.
+Module mới 44–61 (IK nâng cao, brush weight, constraint/secondary playback,
+ground contact, profile fixes, MediaPipe video, text-to-anim, motion cleanup,
+facial/hand, retarget measure, timeline tracks, export verify) + sửa module
+07 (dấu L/R), 21 (track export 0 channel), 48/49 (brush + bake), 25 (addon
+3.463 dòng). Harness cũ giữ 89/0, verify-final 23/0; test mới 326 check +
+106 Python, tất cả PASS (trừ 1 skip: MediaPipe CDN cần trình duyệt).
+Chi tiết từng mục xem `FEATURE_MAP.md` (§ RIGA 2.2 — Changelog).
+
 ### Kết quả vòng RIGA 2.1 (2026-12-02, tích hợp 8 nhóm A1/A2/B/C/D/E/F/G)
 
 Đối chiếu đủ **2.060 mục** trong `FEATURE_MAP.md` (gộp bằng script từ 8 file nhóm,
@@ -296,8 +361,7 @@ Ký hiệu: ✅ **Có** (làm xong ở mức dùng được, có kiểm chứng)
 Level 3 (Blender) ✅ 70/70 (100%), Level 4 ✅ 0/62 (0% — 56 🟡, 6 ❌).
 Các dòng §9.1/§9.2/§9.3/§9.4 dưới đây đã cập nhật theo vòng 2.1; chi tiết từng
 mục xem `FEATURE_MAP.md`, quyết định tích hợp xem `docs/INTEGRATION-2.1.md`.
-Lưu ý: §8 (Giới hạn thật) vẫn giữ nội dung trước vòng 2.1 — các mục weight/
-skinning/Level 3/Level 4 trong §8 đã cũ, đọc §9 này làm chuẩn mới.
+§8 (Giới hạn thật) đã cập nhật theo vòng 2.2 — đọc §8 + §9 này làm chuẩn mới.
 
 Thứ tự ưu tiên xây dựng theo master list (làm theo thứ tự này, không đảo):
 
@@ -401,11 +465,11 @@ vòng tích hợp 2.1.
 | File | Byte | Dòng |
 |---|---:|---:|
 | `README_RIGA2.md` | — | — |
-| `Rigapro.html` | 257626 | 2880 |
+| `Rigapro.html` | 307900 | 3601 |
 | `riga2.html` | 39981 | 748 |
 | `riga2.css` | 20170 | 72 |
 | `CONTRACT.md` | 6128 | 92 |
-| `FEATURE_MAP.md` | 227728 | 2224 |
+| `FEATURE_MAP.md` | 252408 | 2263 |
 | `docs/INTEGRATION-2.1.md` | 13570 | 199 |
 | `docs/blender-guide.md` | 6557 | 144 |
 | `docs/feature-map-a1.md` | 24008 | 230 |
@@ -443,7 +507,7 @@ vòng tích hợp 2.1.
 | `js/riga2/18-smoothing-secondary.js` | 9750 | 240 |
 | `js/riga2/19-retarget.js` | 14562 | 325 |
 | `js/riga2/20-validate-deform.js` | 17831 | 402 |
-| `js/riga2/21-export-glb.js` | 8252 | 183 |
+| `js/riga2/21-export-glb.js` | 8252 | 187 |
 | `js/riga2/22-ui-ikfk.js` | 4478 | 111 |
 | `js/riga2/23-ui-profiles.js` | 6907 | 175 |
 | `js/riga2/24-demo-rigs.js` | 19040 | 405 |
@@ -473,7 +537,7 @@ vòng tích hợp 2.1.
 | `tests/blender-smoke.py` | 10679 | 234 |
 | `tests/run-tests.mjs` | 2521 | 70 |
 | `tests/test-25-f.py` | 9734 | 201 |
-| `tests/test-27-a1.mjs` | 30684 | 550 |
+| `tests/test-27-a1.mjs` | 30684 | 551 |
 | `tests/test-28-29-b.mjs` | 12395 | 221 |
 | `tests/test-30-33-c.mjs` | 12178 | 171 |
 | `tests/test-34-36-d.mjs` | 19983 | 330 |
@@ -485,6 +549,75 @@ Tổng cộng (không tính `README_RIGA2.md`, vì file này tự tham chiếu):
 **80 file · 2.212.447 byte · 38.064 dòng.**
 File `.pyc` trong `__pycache__` đã xoá (trước khi đẩy nhớ kiểm lại không còn
 file nhị phân).
+
+## 10b. Manifest vòng RIGA 2.2 — CHƯA ĐẨY (chờ phê duyệt của user)
+
+Chỉ file **mới/sửa trong vòng 2.2** (35 file · 1.539.688 byte · dưới giới hạn
+đẩy ~3,5 MB). File manifest: `~/.push-manifests/blendernew-riga22.paths`.
+Đo bằng script ngày 2026-12-02 (sau sweep FEATURE_MAP + tái sinh mảng trong
+`Rigapro.html`). File `.pyc` trong `js/riga2/__pycache__/` KHÔNG đẩy.
+
+| File | Byte | Dòng |
+|---|---:|---:|
+| `Rigapro.html` | 307900 | 3601 |
+| `FEATURE_MAP.md` | 252408 | 2263 |
+| `README_RIGA2.md` | 59361 | 661 |
+| `sweep-2.2.py` | 29401 | 465 |
+| `js/riga2/07-measure-landmarks.js` | 14634 | 308 |
+| `js/riga2/21-export-glb.js` | 8669 | 187 |
+| `js/riga2/25-blender-addon.py` | 160103 | 3463 |
+| `js/riga2/44-ik-advanced.js` | 39162 | 756 |
+| `js/riga2/45-pole-advanced.js` | 13939 | 284 |
+| `js/riga2/46-ik-constraints.js` | 24947 | 471 |
+| `js/riga2/47-ik-special.js` | 43147 | 879 |
+| `js/riga2/48-weight-brush.js` | 30817 | 715 |
+| `js/riga2/49-constraint-playback.js` | 28597 | 632 |
+| `js/riga2/50-secondary-playback.js` | 17609 | 428 |
+| `js/riga2/51-ground-contact.js` | 33571 | 694 |
+| `js/riga2/52-profile-fixes.js` | 15061 | 304 |
+| `js/riga2/53-mocap-mediapipe.js` | 26218 | 540 |
+| `js/riga2/54-text-anim.js` | 23582 | 479 |
+| `js/riga2/55-motion-cleanup.js` | 17508 | 367 |
+| `js/riga2/56-facial-measure.js` | 22857 | 428 |
+| `js/riga2/57-hand-finger.js` | 35402 | 752 |
+| `js/riga2/58-facial-expr.js` | 15333 | 320 |
+| `js/riga2/59-retarget-measure.js` | 28923 | 566 |
+| `js/riga2/60-timeline-tracks.js` | 21548 | 440 |
+| `js/riga2/61-export-verify.js` | 37577 | 697 |
+| `tests/test-07-regression.mjs` | 6524 | 139 |
+| `tests/test-21-regression.mjs` | 3225 | 59 |
+| `tests/test-25-f.py` | 21188 | 391 |
+| `tests/test-27-a1.mjs` | 30820 | 551 |
+| `tests/test-44-47-a.mjs` | 36961 | 645 |
+| `tests/test-48-52-b.mjs` | 36222 | 539 |
+| `tests/test-53-55-c.mjs` | 23477 | 445 |
+| `tests/test-56-58-d.mjs` | 26726 | 345 |
+| `tests/test-59-60-e.mjs` | 23839 | 367 |
+| `tests/test-61-f.mjs` | 22432 | 397 |
+
+Tổng cộng (không tính `README_RIGA2.md`, vì file này tự tham chiếu):
+**35 file · 1.539.688 byte.**
+
+### Kiểm cuối vòng 2.2 (2026-12-02, chạy lại toàn bộ)
+
+- `node --check` inline script Rigapro.html + toàn bộ `js/riga2/*.js`: OK;
+  `python3 -m py_compile js/riga2/25-blender-addon.py`: OK.
+- Harness cũ 89/0, verify-final 23/0 (giữ 100% PASS).
+- Test mới: test-44-47-a 50/0, test-48-52-b 60/0, test-07-regression 35/0,
+  test-53-55-c 52/0 (1 skip: MediaPipe CDN), test-56-58-d 43/0,
+  test-59-60-e 37/0, test-61-f 42/0, test-21-regression 7/0, test-25-f.py 106/0.
+  Tổng check mới: 326 + 106 Python.
+- FEATURE_MAP sweep bằng máy (`sweep-2.2.py`): 229 flip, 0 mismatch; 2.060 ID
+  duy nhất 1–2.060; ✅ 1.761 (85,5%) / 🟡 251 (12,2%) / ❌ 48 (2,3%).
+- Trình duyệt headless VM (probe-def.js + debug-cesium.js trên bản copy mới
+  tái sinh sau mọi sửa đổi): ENGINE READY 58/58 module, 0 pageerror; Walk
+  cử động thật (leg 0,28 → −0,42), export 15 channel, brush CesiumMan 521
+  vertex/1 stroke. Ảnh đã xem: `20-def-facial.png`, `21-def-export.png`.
+- Sửa UX import — bản cuối: listener delegation trên `document` trong
+  `<head>` + pending handoff; kiểm bằng stream chậm (server throttle chỉ
+  Rigapro.html, 1 KB/chunk): bấm tab import sớm → tab sáng + `pending=import`
+  → sau READY bảng import active; bấm tab sau READY → status đúng
+  ("Workspace: controls.", không còn bị ghi đè "Đang nạp module…").
 
 ### Kiểm cuối vòng 2.1 (2026-12-02, chạy lại toàn bộ — xem `docs/INTEGRATION-2.1.md`)
 

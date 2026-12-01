@@ -28,12 +28,28 @@
 #   F.6 Rigify: rigify_setup() checks for Rigify honestly — it reports
 #       available:false with the reason + enable instructions when Rigify
 #       is not enabled, and NEVER pretends Rigify ran.
+#   F.7 RIGA 2.2 cross-check (group F): pure-python mirrors of the new
+#       web modules 44–47, 53–55 (same algorithms, plain math, no bpy):
+#       multi-target IK (44), auto pole placement (45), joint limits
+#       (46), spine/spline/tail IK + ground contact (47), motion
+#       cleanup jitter/foot-lock/smoothing (55), text-to-anim
+#       procedural (54), mocap landmark parse + joint-frames-to-clip
+#       (53 — MediaPipe itself still runs OUTSIDE Blender; the addon
+#       only parses landmark JSON). Blender-only mirrors in F.7b apply
+#       the same ideas with real Blender constraints (IK, LIMIT_ROTATION,
+#       SPLINE_IK, LIMIT_LOCATION) + operator riga2.export_fbx (FBX thật
+#       qua bpy.ops.export_scene.fbx — đây là đường FBX thật cho mục 2003).
+#       Deltas vs web (ghi rõ, không giấu): solve_spine_ik() không có
+#       planar-search fallback của module 47; create_action_from_clip_json
+#       chỉ keyframe rotation (hips positions trong clip text/mocap
+#       không được keyframe); joint_frames_to_clip() tính xoay
+#       minimal-arc twist=0 như module 53.
 #
 # WHAT IT DOES NOT DO (honest limits, updated for 2.1)
-#   * NO mocap import, NO automatic landmark measurement from a mesh —
-#     bone positions still come from the embedded profile, not from
-#     measuring geometry (auto-rig on an imported mesh parents the mesh
-#     to the PROFILE rig; it does not fit bones to the mesh).
+#   * Mocap: MediaPipe PoseLandmarker vẫn chạy NGOÀI Blender (trình
+#     duyệt). Addon chỉ parse landmark JSON đã có (F.7:
+#     landmarks_to_joints / joint_frames_to_clip) rồi build action —
+#     không chạy model AI trong Blender, không đọc video trực tiếp.
 #   * Automatic weights use Blender's heat-diffusion (ARMATURE_AUTO);
 #     quality depends on mesh density/topology — a 6-face cube gets
 #     garbage weights; a subdivided closed mesh is required.
@@ -86,7 +102,7 @@ except ImportError:  # Outside Blender (py_compile / plain python3)
     HAS_BPY = False
 
 ADDON_NAME = "RIGA 2.0 Rig Builder"
-ADDON_VERSION = (2, 1, 0)
+ADDON_VERSION = (2, 2, 0)
 
 # ---------------------------------------------------------------------------
 # Profiles (minimal, embedded). Bone dict: name / parent / head / tail.
@@ -1830,6 +1846,1502 @@ def rigify_setup(enable=False):
             "how_to_enable": ""}
 
 
+# ===========================================================================
+# F.7 — RIGA 2.2 cross-check: mirrors of web modules 44–47, 53–55
+# ===========================================================================
+# F.7a — Pure helpers (no bpy; runnable with plain python3, covered by
+# tests/test-25-f.py). Same algorithms as the web modules: FABRIK +
+# analytic two-bone (44), auto pole from pose (45), joint limits
+# (46), spine/spline/tail/ground (47), One Euro + median jitter
+# removal + foot plant (55), procedural text-to-anim (54), MediaPipe
+# landmark parse + joint-frames-to-clip (53).
+# Units: metres, degrees, seconds. RIGA space is Y up, facing +Z;
+# Blender space is Z up, facing +Y: RIGA [x, y, z] = Blender [x, z, -y].
+# The pure functions below work in RIGA space (same as the web modules);
+# only the F.7b Blender functions convert to Blender space.
+
+def _vadd(a, b):
+    return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+
+
+def _vsub(a, b):
+    return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+
+
+def _vscale(a, s):
+    return [a[0] * s, a[1] * s, a[2] * s]
+
+
+def _vdot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _vcross(a, b):
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0]]
+
+
+def _vlen(a):
+    return math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])
+
+
+def _vdist(a, b):
+    return _vlen(_vsub(a, b))
+
+
+def _vnorm(a):
+    l = _vlen(a)
+    return [0.0, 0.0, 0.0] if l < 1e-12 else _vscale(a, 1.0 / l)
+
+
+def _clamp(x, lo, hi):
+    return min(hi, max(lo, x))
+
+
+def _angle_deg(a, b):
+    la, lb = _vlen(a), _vlen(b)
+    if la < 1e-12 or lb < 1e-12:
+        return 0.0
+    return math.degrees(math.acos(_clamp(_vdot(a, b) / (la * lb), -1.0, 1.0)))
+
+
+def _check_vec3(v, name):
+    if (not isinstance(v, (list, tuple)) or len(v) != 3
+            or not all(isinstance(x, (int, float)) and math.isfinite(x) for x in v)):
+        raise ValueError("riga2-f7: %s must be [x, y, z] finite numbers" % name)
+    return [float(v[0]), float(v[1]), float(v[2])]
+
+
+def _check_chain(points, lengths):
+    if not isinstance(points, (list, tuple)) or len(points) < 2:
+        raise ValueError("riga2-f7: points needs at least 2 points")
+    points = [_check_vec3(p, "points[i]") for p in points]
+    if not isinstance(lengths, (list, tuple)) or len(lengths) != len(points) - 1:
+        raise ValueError("riga2-f7: lengths.length must be points.length - 1")
+    for i, l in enumerate(lengths):
+        if not isinstance(l, (int, float)) or not math.isfinite(l) or l <= 0:
+            raise ValueError("riga2-f7: lengths[%d] must be > 0" % i)
+    return points, [float(l) for l in lengths]
+
+
+def _pole_direction(root_pos, target_pos, pole_pos):
+    axis = _vnorm(_vsub(target_pos, root_pos))
+    rel = _vsub(pole_pos, root_pos)
+    w = _vsub(rel, _vscale(axis, _vdot(rel, axis)))
+    if _vlen(w) < 1e-9:
+        alt = [0.0, 1.0, 0.0] if abs(axis[1]) < 0.9 else [1.0, 0.0, 0.0]
+        w = _vsub(alt, _vscale(axis, _vdot(alt, axis)))
+    return _vnorm(w)
+
+
+def _fabrik(points, target, lengths, iterations=10, tolerance=0.001):
+    """FABRIK, same as web module 44 fabrikLocal. Returns dict."""
+    pts = [list(p) for p in points]
+    total = sum(lengths)
+    root = list(pts[0])
+    if _vdist(root, target) > total:
+        direction = _vnorm(_vsub(target, root))
+        for i in range(len(lengths)):
+            pts[i + 1] = _vadd(pts[i], _vscale(direction, lengths[i]))
+        return {"points": pts, "iterations": 1,
+                "error": _vdist(pts[-1], target), "converged": False,
+                "reachable": False}
+    error = _vdist(pts[-1], target)
+    used = 0
+    for it in range(iterations):
+        used = it + 1
+        pts[-1] = list(target)
+        for i in range(len(pts) - 2, -1, -1):
+            direction = _vnorm(_vsub(pts[i], pts[i + 1]))
+            pts[i] = _vadd(pts[i + 1], _vscale(direction, lengths[i]))
+        pts[0] = list(root)
+        for i in range(len(lengths)):
+            direction = _vnorm(_vsub(pts[i + 1], pts[i]))
+            pts[i + 1] = _vadd(pts[i], _vscale(direction, lengths[i]))
+        error = _vdist(pts[-1], target)
+        if error <= tolerance:
+            return {"points": pts, "iterations": used, "error": error,
+                    "converged": True, "reachable": True}
+    return {"points": pts, "iterations": used, "error": error,
+            "converged": error <= tolerance, "reachable": True}
+
+
+# --- 44: multi-target IK ----------------------------------------------------
+def solve_two_bone(root_pos, mid_pos, target_pos, pole_pos, len_a, len_b):
+    """Analytic two-bone, same as web module 44 solveTwoBoneLocal."""
+    root_pos = _check_vec3(root_pos, "root_pos")
+    mid_pos = _check_vec3(mid_pos, "mid_pos") if mid_pos is not None else None
+    target_pos = _check_vec3(target_pos, "target_pos")
+    pole_pos = _check_vec3(pole_pos, "pole_pos") if pole_pos is not None else None
+    to_target = _vsub(target_pos, root_pos)
+    d_raw = _vlen(to_target)
+    max_reach = len_a + len_b
+    min_reach = abs(len_a - len_b)
+    reachable, clamped, d = True, False, d_raw
+    if d_raw > max_reach:
+        d, reachable, clamped = max_reach, False, True
+    elif d_raw < max(min_reach, 1e-9):
+        d, reachable, clamped = max(min_reach, 1e-9), False, True
+    axis = [0.0, 0.0, 1.0] if d_raw < 1e-12 else _vnorm(to_target)
+    target = _vadd(root_pos, _vscale(axis, d))
+    if pole_pos is not None:
+        bend_dir = _pole_direction(root_pos, target, pole_pos)
+    elif mid_pos is not None:
+        m = _vsub(mid_pos, root_pos)
+        perp = _vsub(m, _vscale(axis, _vdot(m, axis)))
+        bend_dir = _vnorm(perp) if _vlen(perp) > 1e-9 else _pole_direction(
+            root_pos, target, _vadd(root_pos, [0.0, 0.0, 1.0]))
+    else:
+        bend_dir = _pole_direction(root_pos, target, _vadd(root_pos, [0.0, 0.0, 1.0]))
+    cos_a = _clamp((len_a * len_a + d * d - len_b * len_b) / (2 * len_a * d), -1.0, 1.0)
+    angle_a = math.acos(cos_a)
+    mid_out = _vadd(root_pos, _vadd(_vscale(axis, len_a * math.cos(angle_a)),
+                                    _vscale(bend_dir, len_a * math.sin(angle_a))))
+    elbow = _angle_deg(_vsub(root_pos, mid_out), _vsub(target, mid_out))
+    return {"mid_pos": mid_out, "end_pos": list(target), "target": target,
+            "reachable": reachable, "clamped": clamped, "elbow_angle_deg": elbow}
+
+
+def solve_ik_chain(points, target, lengths, method="auto", max_iterations=10,
+                   tolerance=0.001, pole_pos=None):
+    """Unified chain solve: 2 segments -> analytic two-bone, longer -> FABRIK.
+    Same as web module 44 solveIkChain (without stretch)."""
+    points, lengths = _check_chain(points, lengths)
+    target = _check_vec3(target, "target")
+    if method not in ("auto", "analytic", "fabrik"):
+        raise ValueError("solve_ik_chain: method must be 'auto'|'analytic'|'fabrik'")
+    if method == "analytic" or (method == "auto" and len(lengths) == 2):
+        r = solve_two_bone(points[0], points[1], target, pole_pos, lengths[0], lengths[1])
+        return {"points": [points[0], r["mid_pos"], r["end_pos"]],
+                "error": _vdist(r["end_pos"], target), "converged": r["reachable"],
+                "reachable": r["reachable"], "method": "analytic",
+                "iterations": 1, "elbow_angle_deg": r["elbow_angle_deg"],
+                "clamped": r["clamped"]}
+    r = _fabrik(points, target, lengths, max_iterations, tolerance)
+    r["method"] = "fabrik"
+    return r
+
+
+def solve_multi_target(chains, max_iterations=10, tolerance=0.001):
+    """Multi-target IK, same as web module 44 solveMultiTarget.
+    chains: [{name, points, lengths, target, weight=1, priority=0}].
+    Each chain solved independently (root pinned); weight blends the
+    solved points back toward the rest pose. Returns {results, max_error,
+    all_converged, solved_order}."""
+    if not isinstance(chains, (list, tuple)) or not chains:
+        raise ValueError("solve_multi_target: chains must be a non-empty list")
+    order = sorted(range(len(chains)),
+                   key=lambda i: (-(chains[i].get("priority") or 0), i))
+    results = [None] * len(chains)
+    for i in order:
+        c = chains[i]
+        if not c or not isinstance(c.get("points"), (list, tuple)) \
+                or not isinstance(c.get("lengths"), (list, tuple)):
+            raise ValueError("solve_multi_target: chains[%d] missing points/lengths" % i)
+        target = _check_vec3(c["target"], "chains[%d].target" % i)
+        weight = c.get("weight", 1)
+        if not isinstance(weight, (int, float)) or not (0.0 <= weight <= 1.0):
+            raise ValueError("solve_multi_target: chains[%d].weight must be in [0,1]" % i)
+        solved = solve_ik_chain(c["points"], target, c["lengths"],
+                                max_iterations=max_iterations, tolerance=tolerance,
+                                pole_pos=c.get("pole_pos"))
+        points = [[c["points"][j][k] + (solved["points"][j][k] - c["points"][j][k]) * weight
+                   for k in range(3)] for j in range(len(c["points"]))]
+        error = _vdist(points[-1], target)
+        results[i] = {"name": c.get("name") or "chain_%d" % i, "points": points,
+                      "error": error, "converged": error <= tolerance,
+                      "reachable": solved["reachable"], "weight": weight,
+                      "priority": c.get("priority") or 0, "method": solved["method"]}
+    return {"results": results,
+            "max_error": max(r["error"] for r in results),
+            "all_converged": all(r["converged"] for r in results),
+            "solved_order": [chains[i].get("name") or "chain_%d" % i for i in order]}
+
+
+# --- 45: auto pole placement -------------------------------------------------
+def auto_pole_placement(root_pos, mid_pos, end_pos, distance=None, distance_scale=0.5):
+    """Pole = mid + bendDir * distance. bendDir is the current pose bend
+    direction (component of mid-root perpendicular to root->end).
+    Same as web module 45 autoPolePlacement."""
+    root_pos = _check_vec3(root_pos, "root_pos")
+    mid_pos = _check_vec3(mid_pos, "mid_pos")
+    end_pos = _check_vec3(end_pos, "end_pos")
+    len_a = _vdist(root_pos, mid_pos)
+    len_b = _vdist(mid_pos, end_pos)
+    if not (len_a > 0 and len_b > 0):
+        raise ValueError("auto_pole_placement: 3 points must be distinct")
+    axis = _vnorm(_vsub(end_pos, root_pos))
+    m = _vsub(mid_pos, root_pos)
+    perp = _vsub(m, _vscale(axis, _vdot(m, axis)))
+    if _vlen(perp) < 1e-9:
+        alt = [0.0, 1.0, 0.0] if abs(axis[1]) < 0.9 else [1.0, 0.0, 0.0]
+        bend_dir = _vnorm(_vsub(alt, _vscale(axis, _vdot(alt, axis))))
+    else:
+        bend_dir = _vnorm(perp)
+    dist = distance if distance is not None else distance_scale * max(len_a, len_b)
+    if not (dist > 0):
+        raise ValueError("auto_pole_placement: distance must be > 0")
+    return {"pole_pos": _vadd(mid_pos, _vscale(bend_dir, dist)),
+            "bend_dir": bend_dir, "distance": dist, "axis": axis,
+            "side": (1 if bend_dir[0] >= 0 else -1)}
+
+
+def pole_angle(root_pos, mid_pos, end_pos, pole_pos):
+    """Angle (deg) between the pose bend direction and the pole direction.
+    0 = pole exactly on the bend side; near 180 = about to flip.
+    Same as web module 45 poleAngle."""
+    root_pos = _check_vec3(root_pos, "root_pos")
+    mid_pos = _check_vec3(mid_pos, "mid_pos")
+    end_pos = _check_vec3(end_pos, "end_pos")
+    pole_pos = _check_vec3(pole_pos, "pole_pos")
+    bend = auto_pole_placement(root_pos, mid_pos, end_pos)["bend_dir"]
+    pole_dir = _pole_direction(root_pos, end_pos, pole_pos)
+    return {"angle_deg": _angle_deg(bend, pole_dir),
+            "bend_dir": bend, "pole_dir": pole_dir}
+
+
+def detect_pole_flip(prev_pole_pos, new_pole_pos, root_pos, target_pos):
+    """Flip when the new bend direction points opposite the old one
+    (dot < 0). Same as web module 45 detectPoleFlip."""
+    prev_pole_pos = _check_vec3(prev_pole_pos, "prev_pole_pos")
+    new_pole_pos = _check_vec3(new_pole_pos, "new_pole_pos")
+    root_pos = _check_vec3(root_pos, "root_pos")
+    target_pos = _check_vec3(target_pos, "target_pos")
+    prev_dir = _pole_direction(root_pos, target_pos, prev_pole_pos)
+    new_dir = _pole_direction(root_pos, target_pos, new_pole_pos)
+    d = _vdot(prev_dir, new_dir)
+    return {"flipped": d < 0, "dot": d,
+            "prev_bend_dir": prev_dir, "new_bend_dir": new_dir}
+
+
+def correct_pole_flip(pole_pos, root_pos, target_pos, prev_pole_pos):
+    """If the new pole flipped vs the previous one, reflect the
+    perpendicular component of (pole-root) across the root->target axis.
+    Same as web module 45 correctPoleFlip."""
+    pole_pos = _check_vec3(pole_pos, "pole_pos")
+    root_pos = _check_vec3(root_pos, "root_pos")
+    target_pos = _check_vec3(target_pos, "target_pos")
+    prev_pole_pos = _check_vec3(prev_pole_pos, "prev_pole_pos")
+    det = detect_pole_flip(prev_pole_pos, pole_pos, root_pos, target_pos)
+    if not det["flipped"]:
+        return {"pole_pos": list(pole_pos), "flipped": False, "corrected": False}
+    axis = _vnorm(_vsub(target_pos, root_pos))
+    rel = _vsub(pole_pos, root_pos)
+    axial = _vscale(axis, _vdot(rel, axis))
+    perp = _vsub(rel, axial)
+    return {"pole_pos": _vadd(root_pos, _vsub(axial, perp)),
+            "flipped": True, "corrected": True}
+
+
+# --- 46: joint limits ---------------------------------------------------------
+# Bend = 180 - interior angle (interior 180 = straight limb), same as web 46.
+# Defaults from the human profile: elbow bend 0..145, knee bend 0..135,
+# wrist -70..70, ankle -45..45.
+JOINT_LIMITS_22 = {
+    "elbow": {"min_bend_deg": 0, "max_bend_deg": 145},
+    "knee": {"min_bend_deg": 0, "max_bend_deg": 135},
+    "wrist": {"min_deg": -70, "max_deg": 70},
+    "ankle": {"min_deg": -45, "max_deg": 45},
+}
+# Hinge axis of the pose-bone local rotation (web profile hingeAxis).
+JOINT_HINGE_AXIS = {"elbow": "z", "knee": "z", "wrist": "x", "ankle": "x"}
+
+
+def clamp_joint_bend(joint, bend_deg):
+    """Clamp a bend angle into [minBendDeg, maxBendDeg]. Same as web 46."""
+    if joint not in JOINT_LIMITS_22 or "min_bend_deg" not in JOINT_LIMITS_22[joint]:
+        raise ValueError("clamp_joint_bend: joint %r has no bend limits (use wrist/ankle clamps)" % joint)
+    if not isinstance(bend_deg, (int, float)) or not math.isfinite(bend_deg):
+        raise ValueError("clamp_joint_bend: bend_deg must be a finite number")
+    lim = JOINT_LIMITS_22[joint]
+    v = _clamp(bend_deg, lim["min_bend_deg"], lim["max_bend_deg"])
+    return {"bend_deg": v, "clamped": v != bend_deg, "within_limits": v == bend_deg}
+
+
+def clamp_elbow_angle(interior_deg):
+    """Clamp elbow interior angle into [35, 180] (bend 0..145). Same as web 46."""
+    if not isinstance(interior_deg, (int, float)) or not math.isfinite(interior_deg):
+        raise ValueError("clamp_elbow_angle: interior_deg must be a finite number")
+    lim = JOINT_LIMITS_22["elbow"]
+    v = _clamp(interior_deg, 180 - lim["max_bend_deg"], 180 - lim["min_bend_deg"])
+    return {"angle_deg": v, "bend_deg": 180 - v,
+            "clamped": v != interior_deg, "within_limits": v == interior_deg}
+
+
+def clamp_knee_angle(interior_deg):
+    """Clamp knee interior angle into [45, 180] (bend 0..135). Same as web 46."""
+    if not isinstance(interior_deg, (int, float)) or not math.isfinite(interior_deg):
+        raise ValueError("clamp_knee_angle: interior_deg must be a finite number")
+    lim = JOINT_LIMITS_22["knee"]
+    v = _clamp(interior_deg, 180 - lim["max_bend_deg"], 180 - lim["min_bend_deg"])
+    return {"angle_deg": v, "bend_deg": 180 - v,
+            "clamped": v != interior_deg, "within_limits": v == interior_deg}
+
+
+def clamp_wrist_angle(angle_deg):
+    """Clamp wrist rotation into [-70, 70]. Same as web 46."""
+    if not isinstance(angle_deg, (int, float)) or not math.isfinite(angle_deg):
+        raise ValueError("clamp_wrist_angle: angle_deg must be a finite number")
+    lim = JOINT_LIMITS_22["wrist"]
+    v = _clamp(angle_deg, lim["min_deg"], lim["max_deg"])
+    return {"angle_deg": v, "clamped": v != angle_deg, "within_limits": v == angle_deg}
+
+
+def clamp_ankle_angle(angle_deg):
+    """Clamp ankle rotation into [-45, 45]. Same as web 46."""
+    if not isinstance(angle_deg, (int, float)) or not math.isfinite(angle_deg):
+        raise ValueError("clamp_ankle_angle: angle_deg must be a finite number")
+    lim = JOINT_LIMITS_22["ankle"]
+    v = _clamp(angle_deg, lim["min_deg"], lim["max_deg"])
+    return {"angle_deg": v, "clamped": v != angle_deg, "within_limits": v == angle_deg}
+
+
+def joint_angle_at(points, i):
+    """Interior angle (deg) at point i of a chain. Same as web 46 jointAngleAt."""
+    if not isinstance(points, (list, tuple)) or len(points) < 3:
+        raise ValueError("joint_angle_at: points needs at least 3 points")
+    points = [_check_vec3(p, "points[i]") for p in points]
+    if not (1 <= i < len(points) - 1):
+        raise ValueError("joint_angle_at: i must be a middle joint of the chain")
+    return _angle_deg(_vsub(points[i - 1], points[i]), _vsub(points[i + 1], points[i]))
+
+
+def apply_joint_limits_to_chain(points, joint="elbow", pole_pos=None):
+    """3-point chain: if the bend exceeds the limit, shorten the
+    root->end distance by the cosine law so the interior angle lands on
+    the limit, then re-solve two-bone (keeping the old bend direction).
+    Same as web module 46 applyJointLimitsToChain."""
+    if joint not in ("elbow", "knee"):
+        raise ValueError("apply_joint_limits_to_chain: joint must be 'elbow' | 'knee'")
+    if not isinstance(points, (list, tuple)) or len(points) != 3:
+        raise ValueError("apply_joint_limits_to_chain: only 3-point chains are supported")
+    points = [_check_vec3(p, "points[i]") for p in points]
+    lim = JOINT_LIMITS_22[joint]
+    len_a = _vdist(points[0], points[1])
+    len_b = _vdist(points[1], points[2])
+    if not (len_a > 0 and len_b > 0):
+        raise ValueError("apply_joint_limits_to_chain: 3 points must be distinct")
+    interior = joint_angle_at(points, 1)
+    bend = 180 - interior
+    if lim["min_bend_deg"] <= bend <= lim["max_bend_deg"]:
+        return {"points": [list(p) for p in points], "elbow_angle_deg": interior,
+                "bend_deg": bend, "clamped": False, "reachable": True}
+    clamped_bend = _clamp(bend, lim["min_bend_deg"], lim["max_bend_deg"])
+    target_interior = 180 - clamped_bend
+    cos_t = math.cos(math.radians(target_interior))
+    d = math.sqrt(max(len_a * len_a + len_b * len_b - 2 * len_a * len_b * cos_t, 1e-12))
+    direction = _vnorm(_vsub(points[2], points[0]))
+    new_target = _vadd(points[0], _vscale(direction, d))
+    axis = _vnorm(_vsub(new_target, points[0]))
+    m = _vsub(points[1], points[0])
+    perp = _vsub(m, _vscale(axis, _vdot(m, axis)))
+    if pole_pos is None:
+        pole_pos = _vadd(points[0], _vadd(_vscale(axis, _vdot(m, axis)), _vnorm(perp))) \
+            if _vlen(perp) > 1e-9 else _vadd(points[0], [0.0, 0.0, 1.0])
+    else:
+        pole_pos = _check_vec3(pole_pos, "pole_pos")
+    solved = solve_two_bone(points[0], points[1], new_target, pole_pos, len_a, len_b)
+    return {"points": [points[0], solved["mid_pos"], solved["end_pos"]],
+            "elbow_angle_deg": solved["elbow_angle_deg"],
+            "bend_deg": 180 - solved["elbow_angle_deg"],
+            "clamped": True, "reachable": solved["reachable"]}
+
+
+# --- 47: spine / spline / tail / ground contact ------------------------------
+def _rotate_vec(v, axis, angle_rad):
+    """Rodrigues rotation of vector v around unit axis by angle_rad."""
+    c, s = math.cos(angle_rad), math.sin(angle_rad)
+    return _vadd(_vadd(_vscale(v, c), _vscale(_vcross(axis, v), s)),
+                 _vscale(axis, _vdot(axis, v) * (1 - c)))
+
+
+def _max_bend_deg_of(points):
+    worst = 0.0
+    for j in range(1, len(points) - 1):
+        worst = max(worst, 180 - joint_angle_at(points, j))
+    return worst
+
+
+def _cap_joint_bend(points, j, max_bend_deg):
+    """Rotate segment (j -> j+1) toward segment (j-1 -> j) so the bend at
+    joint j becomes exactly max_bend_deg. Returns new points (copy)."""
+    a = _vsub(points[j - 1], points[j])
+    b = _vsub(points[j + 1], points[j])
+    interior = _angle_deg(a, b)
+    bend = 180 - interior
+    if bend <= max_bend_deg:
+        return [list(p) for p in points]
+    axis = _vcross(a, b)
+    if _vlen(axis) < 1e-9:
+        axis = [0.0, 0.0, 1.0] if abs(_vnorm(a)[1]) < 0.9 else [1.0, 0.0, 0.0]
+        axis = _vcross(a, axis)
+    axis = _vnorm(axis)
+    target_interior = 180 - max_bend_deg
+    delta = math.radians(interior - target_interior)
+    new_b = _rotate_vec(b, axis, -delta)
+    out = [list(p) for p in points]
+    out[j + 1] = _vadd(points[j], new_b)
+    return out
+
+
+def solve_spine_ik(points, target, lengths, max_bend_deg=15, iterations=10,
+                   tolerance=0.001):
+    """Spine IK: FABRIK, then cap each joint's bend to max_bend_deg and
+    re-solve (up to 5 rounds), keeping the best candidate that satisfies
+    the cap with the smallest error. Same core as web module 47
+    solveSpineIk. DELTA: the planar-search fallback of module 47 is NOT
+    ported — when no candidate satisfies the cap, the best-effort result
+    is returned with capped=False and the real error/maxBendDeg."""
+    points, lengths = _check_chain(points, lengths)
+    target = _check_vec3(target, "target")
+    if not (0 < max_bend_deg <= 180):
+        raise ValueError("solve_spine_ik: max_bend_deg must be in (0, 180]")
+    r = _fabrik(points, target, lengths, iterations, tolerance)
+    pts = r["points"]
+    best = None
+    if _max_bend_deg_of(pts) <= max_bend_deg + 0.5:
+        best = {"points": [list(p) for p in pts], "error": r["error"],
+                "max_bend_deg": _max_bend_deg_of(pts)}
+    capped_joints = 0
+    for _round in range(5):
+        capped = False
+        for j in range(1, len(pts) - 1):
+            if 180 - joint_angle_at(pts, j) > max_bend_deg:
+                pts = _cap_joint_bend(pts, j, max_bend_deg)
+                capped = True
+                capped_joints += 1
+        if not capped:
+            break
+        r = _fabrik(pts, target, lengths, iterations * 2, tolerance)
+        pts = r["points"]
+        if _max_bend_deg_of(pts) <= max_bend_deg + 0.5 and \
+                (best is None or r["error"] < best["error"]):
+            best = {"points": [list(p) for p in pts], "error": r["error"],
+                    "max_bend_deg": _max_bend_deg_of(pts)}
+        if r["error"] <= tolerance and _max_bend_deg_of(pts) <= max_bend_deg + 0.5:
+            break
+    if best is not None:
+        return {"points": best["points"], "error": best["error"],
+                "converged": best["error"] <= tolerance, "reachable": r["reachable"],
+                "max_bend_deg": best["max_bend_deg"], "capped_joints": capped_joints,
+                "iterations": r["iterations"], "capped": True}
+    for j in range(1, len(pts) - 1):
+        if 180 - joint_angle_at(pts, j) > max_bend_deg:
+            pts = _cap_joint_bend(pts, j, max_bend_deg)
+    error = _vdist(pts[-1], target)
+    return {"points": pts, "error": error, "converged": error <= tolerance,
+            "reachable": r["reachable"], "max_bend_deg": _max_bend_deg_of(pts),
+            "capped_joints": capped_joints, "iterations": r["iterations"],
+            "capped": False,
+            "note": "no candidate satisfied the bend cap (planar fallback not ported) — best effort returned"}
+
+
+def _catmull_rom_point(p0, p1, p2, p3, t):
+    t2, t3 = t * t, t * t * t
+    return [0.5 * ((2 * p1[i]) + (-p0[i] + p2[i]) * t
+                   + (2 * p0[i] - 5 * p1[i] + 4 * p2[i] - p3[i]) * t2
+                   + (-p0[i] + 3 * p1[i] - 3 * p2[i] + p3[i]) * t3)
+            for i in range(3)]
+
+
+def _sample_catmull_rom(control, samples_per_seg=50):
+    pts = [list(control[0])]
+    n = len(control)
+    for seg in range(n - 1):
+        p0 = control[seg - 1] if seg > 0 else control[0]
+        p1, p2 = control[seg], control[seg + 1]
+        p3 = control[seg + 2] if seg + 2 < n else control[-1]
+        for k in range(1, samples_per_seg + 1):
+            pts.append(_catmull_rom_point(p0, p1, p2, p3, k / samples_per_seg))
+    return pts
+
+
+def solve_spline_ik(points, curve_control_points, lengths, samples_per_seg=50):
+    """Spline IK: place joints on a Catmull-Rom curve by accumulated arc
+    length. Same as web module 47 solveSplineIk. Returns {points,
+    max_curve_error_m, max_length_drift_m, curve_length_m}."""
+    points, lengths = _check_chain(points, lengths)
+    if not isinstance(curve_control_points, (list, tuple)) or len(curve_control_points) < 2:
+        raise ValueError("solve_spline_ik: curve_control_points needs at least 2 points")
+    curve_control_points = [_check_vec3(p, "curve_control_points[i]")
+                            for p in curve_control_points]
+    samples = _sample_catmull_rom(curve_control_points, samples_per_seg)
+    cum = [0.0]
+    for i in range(1, len(samples)):
+        cum.append(cum[-1] + _vdist(samples[i - 1], samples[i]))
+    curve_length = cum[-1]
+    total_len = sum(lengths)
+    if total_len > curve_length:
+        raise ValueError("solve_spline_ik: total chain length %.3fm exceeds curve length %.3fm"
+                         % (total_len, curve_length))
+
+    def at_arc(s):
+        if s <= 0:
+            return list(samples[0])
+        if s >= curve_length:
+            return list(samples[-1])
+        for i in range(1, len(cum)):
+            if cum[i] >= s:
+                f = (s - cum[i - 1]) / (cum[i] - cum[i - 1] or 1)
+                return _vadd(samples[i - 1],
+                             _vscale(_vsub(samples[i], samples[i - 1]), f))
+        return list(samples[-1])
+
+    out = [at_arc(0.0)]
+    acc = 0.0
+    for l in lengths:
+        acc += l
+        out.append(at_arc(acc))
+    max_curve_error = 0.0
+    for p in out:
+        best = min(_vdist(p, s) for s in samples)
+        max_curve_error = max(max_curve_error, best)
+    max_drift = 0.0
+    for i in range(len(lengths)):
+        max_drift = max(max_drift, abs(_vdist(out[i], out[i + 1]) - lengths[i]))
+    return {"points": out, "max_curve_error_m": max_curve_error,
+            "max_length_drift_m": max_drift, "curve_length_m": curve_length}
+
+
+def _wave_offsets(points, amp, phase, twist):
+    axis = _vnorm(_vsub(points[-1], points[0]))
+    ref = [0.0, 1.0, 0.0] if abs(axis[1]) < 0.9 else [1.0, 0.0, 0.0]
+    u = _vnorm(_vsub(ref, _vscale(axis, _vdot(ref, axis))))
+    v = _vnorm(_vcross(axis, u))
+    n = len(points)
+    out = []
+    for j in range(n):
+        s = j / (n - 1)
+        env = math.sin(math.pi * s)
+        th = phase + twist * j
+        out.append(_vadd(_vscale(u, amp * env * math.cos(th)),
+                         _vscale(v, amp * env * math.sin(th))))
+    return out
+
+
+def solve_tail_ik(points, target, lengths, wave_amp=0.02, wave_phase=0,
+                  iterations=10, tolerance=0.001):
+    """Tail IK: FABRIK to the target, add a sine wave (max mid-chain,
+    0 at root and end), re-solve FABRIK to keep lengths + end.
+    Same as web module 47 solveTailIk."""
+    points, lengths = _check_chain(points, lengths)
+    target = _check_vec3(target, "target")
+    if not (wave_amp >= 0):
+        raise ValueError("solve_tail_ik: wave_amp must be >= 0")
+    r = _fabrik(points, target, lengths, iterations, tolerance)
+    offs = _wave_offsets(r["points"], wave_amp, wave_phase, 0)
+    waved = [_vadd(p, o) for p, o in zip(r["points"], offs)]
+    r2 = _fabrik(waved, target, lengths, 3, tolerance)
+    return {"points": r2["points"], "error": r2["error"],
+            "converged": r2["converged"], "reachable": r2["reachable"],
+            "wave_amp": wave_amp, "iterations": r2["iterations"]}
+
+
+def solve_ground_contact_ik(points, target, lengths, ground_y=0.0,
+                            iterations=10, tolerance=0.001):
+    """Ground contact IK: FABRIK to the target; if the end goes below
+    ground_y, clamp the target up to ground_y and re-solve.
+    Same as web module 47 solveGroundContactIk."""
+    points, lengths = _check_chain(points, lengths)
+    target = _check_vec3(target, "target")
+    if not isinstance(ground_y, (int, float)) or not math.isfinite(ground_y):
+        raise ValueError("solve_ground_contact_ik: ground_y must be a finite number")
+    r = _fabrik(points, target, lengths, iterations, tolerance)
+    if r["points"][-1][1] >= ground_y:
+        return {"points": r["points"], "error": r["error"],
+                "converged": r["converged"], "reachable": r["reachable"],
+                "contact": False, "ground_y": ground_y}
+    clamped_target = [target[0], ground_y, target[2]]
+    r2 = _fabrik(points, clamped_target, lengths, iterations, tolerance)
+    return {"points": r2["points"],
+            "error": _vdist(r2["points"][-1], clamped_target),
+            "converged": r2["converged"], "reachable": r2["reachable"],
+            "contact": True, "ground_y": ground_y}
+
+
+def plant_foot(frames, plant_ranges):
+    """Hold the foot still inside each plant range: positions inside a
+    range are replaced by the range mean. Same as web module 47
+    plantFoot. frames: [{time, pos}]; returns {frames, slide_before_m,
+    slide_after_m, planted_ranges} (slide = max step between consecutive
+    frames inside a plant range)."""
+    if not isinstance(frames, (list, tuple)) or not frames:
+        raise ValueError("plant_foot: frames must be a non-empty list")
+    for i, f in enumerate(frames):
+        if not f or not isinstance(f.get("time"), (int, float)) \
+                or not math.isfinite(f["time"]):
+            raise ValueError("plant_foot: frames[%d].time must be a finite number" % i)
+        _check_vec3(f.get("pos"), "frames[%d].pos" % i)
+    if not isinstance(plant_ranges, (list, tuple)):
+        raise ValueError("plant_foot: plant_ranges must be a list")
+
+    def in_range(t):
+        return any(a <= t <= b for a, b in plant_ranges)
+
+    def slide_of(flist):
+        m = 0.0
+        for i in range(1, len(flist)):
+            if in_range(flist[i]["time"]) and in_range(flist[i - 1]["time"]):
+                m = max(m, _vdist(flist[i]["pos"], flist[i - 1]["pos"]))
+        return m
+
+    slide_before = slide_of(frames)
+    out = [{"time": f["time"], "pos": list(f["pos"])} for f in frames]
+    planted = []
+    for a, b in plant_ranges:
+        idx = [i for i, f in enumerate(out) if a <= f["time"] <= b]
+        if not idx:
+            continue
+        mean = [sum(out[i]["pos"][k] for i in idx) / len(idx) for k in range(3)]
+        for i in idx:
+            out[i]["pos"] = list(mean)
+        planted.append([a, b])
+    return {"frames": out, "slide_before_m": slide_before,
+            "slide_after_m": slide_of(out), "planted_ranges": planted}
+
+
+# --- 55: motion cleanup -------------------------------------------------------
+def one_euro_filter(values, freq=30, min_cutoff=1.0, beta=0.0, d_cutoff=1.0):
+    """One Euro filter (1D), same as web module 55 oneEuroFilter."""
+    def alpha(cutoff):
+        tau = 1.0 / (2 * math.pi * cutoff)
+        te = 1.0 / freq
+        return 1.0 / (1.0 + tau / te)
+    out = []
+    x_prev = None
+    dx_prev = 0.0
+    x_filt = None
+    for x in values:
+        if x_prev is None:
+            x_prev, x_filt = x, x
+            out.append(x)
+            continue
+        dx = (x - x_prev) * freq
+        a_d = alpha(d_cutoff)
+        dx_prev = a_d * dx + (1 - a_d) * dx_prev
+        cutoff = min_cutoff + beta * abs(dx_prev)
+        a = alpha(cutoff)
+        x_filt = a * x + (1 - a) * x_filt
+        x_prev = x
+        out.append(x_filt)
+    return out
+
+
+def median_filter(values, window=3):
+    """Median filter (1D), same as web module 55 medianFilter."""
+    half = window // 2
+    out = []
+    for i in range(len(values)):
+        sl = sorted(values[max(0, i - half):min(len(values), i + half + 1)])
+        out.append(sl[len(sl) // 2])
+    return out
+
+
+def measure_jitter(clip):
+    """Mean/max angle step (deg) between adjacent frames, per bone and
+    overall. Same as web module 55 measureJitter."""
+    per_bone = {}
+    total, count, worst = 0.0, 0, 0.0
+    for bone, tr in (clip.get("tracks") or {}).items():
+        rots = tr.get("rotationsDeg") or []
+        b_sum, b_count, b_max = 0.0, 0, 0.0
+        for i in range(1, len(rots)):
+            d = math.sqrt(sum((rots[i][k] - rots[i - 1][k]) ** 2 for k in range(3)))
+            b_sum += d
+            b_count += 1
+            b_max = max(b_max, d)
+        per_bone[bone] = {"mean_step_deg": round(b_sum / b_count, 4) if b_count else 0,
+                          "max_step_deg": round(b_max, 4), "frames": len(rots)}
+        total += b_sum
+        count += b_count
+        worst = max(worst, b_max)
+    return {"per_bone": per_bone,
+            "mean_step_deg": round(total / count, 4) if count else 0,
+            "max_step_deg": round(worst, 4),
+            "note": "Jitter = mean/max angle step between adjacent frames (deg)."}
+
+
+def remove_jitter_clip(clip, method="one-euro", freq=None, min_cutoff=1.0,
+                       beta=0.05, window=3):
+    """Remove jitter from a clip dict (One Euro default, or median).
+    Same as web module 55 removeJitter. Returns {clip, method, before,
+    after, reduction_pct} — the input clip is NOT mutated."""
+    if method not in ("one-euro", "median"):
+        raise ValueError("remove_jitter_clip: method must be 'one-euro' or 'median'")
+    before = measure_jitter(clip)
+    out = json.loads(json.dumps(clip))
+    f = freq if freq is not None else clip.get("fps") or 30
+    for tr in out.get("tracks", {}).values():
+        for k in range(3):
+            series = [r[k] for r in tr.get("rotationsDeg", [])]
+            filtered = one_euro_filter(series, freq=f, min_cutoff=min_cutoff, beta=beta) \
+                if method == "one-euro" else median_filter(series, window)
+            for r, v in zip(tr["rotationsDeg"], filtered):
+                r[k] = round(v, 4)
+        if tr.get("positions"):
+            for k in range(3):
+                series = [p[k] for p in tr["positions"]]
+                filtered = one_euro_filter(series, freq=f, min_cutoff=min_cutoff, beta=beta) \
+                    if method == "one-euro" else median_filter(series, window)
+                for p, v in zip(tr["positions"], filtered):
+                    p[k] = round(v, 5)
+    after = measure_jitter(out)
+    reduction = round((1 - after["mean_step_deg"] / before["mean_step_deg"]) * 100, 1) \
+        if before["mean_step_deg"] > 0 else 0
+    return {"clip": out, "method": method, "before": before, "after": after,
+            "reduction_pct": reduction,
+            "note": "Jitter mean %.4f deg -> %.4f deg (down %.1f%%)."
+                    % (before["mean_step_deg"], after["mean_step_deg"], reduction)}
+
+
+# --- 54: text-to-anim (procedural, same keyframe recipes as web 54) --------
+TEXT_PROMPT_KEYWORDS = {
+    "dance": ["dance", "múa", "mua", "nhảy", "nhay", "khiêu vũ", "khieu vu"],
+    "kick": ["kick", "đá", "da", "đá cao", "da cao"],
+    "wave": ["wave", "vẫy", "vay", "chào", "chao", "vẫy tay", "vay tay"],
+    "idle": ["idle", "đứng", "dung", "thở", "tho", "nghỉ", "nghi"],
+}
+
+
+def analyze_text_prompt(prompt):
+    """Keyword match of a text prompt to a procedural clip.
+    Same idea as web module 54 analyzeTextPrompt (keyword table only —
+    no AI model). Returns {matched, clip_name, confidence, keywords}."""
+    text = str(prompt or "").lower()
+    for clip_name, keywords in TEXT_PROMPT_KEYWORDS.items():
+        hit = [k for k in keywords if k in text]
+        if hit:
+            return {"matched": True, "clip_name": clip_name.capitalize(),
+                    "confidence": 1.0, "keywords": hit}
+    return {"matched": False, "clip_name": None, "confidence": 0.0,
+            "keywords": [],
+            "reason": "no keyword matched (dance/kick/wave/idle)"}
+
+
+def _times_for(duration, fps):
+    n = int(round(duration * fps)) + 1
+    return [round(i / fps, 5) if i < n - 1 else duration for i in range(n)]
+
+
+def _kf(t, keys):
+    """Linear keyframe interpolation, same as web module 54 kf()."""
+    if t <= keys[0][0]:
+        return keys[0][1]
+    if t >= keys[-1][0]:
+        return keys[-1][1]
+    for i in range(len(keys) - 1):
+        t0, v0 = keys[i]
+        t1, v1 = keys[i + 1]
+        if t0 <= t <= t1:
+            u = (t - t0) / (t1 - t0 or 1)
+            return v0 + (v1 - v0) * u
+    return keys[-1][1]
+
+
+def _track(times, fn):
+    return {"times": list(times),
+            "rotationsDeg": [[round(v, 4) for v in fn(t)] for t in times]}
+
+
+def _track_with_pos(times, rot_fn, pos_fn):
+    tr = _track(times, rot_fn)
+    tr["positions"] = [[round(v, 5) for v in pos_fn(t)] for t in times]
+    return tr
+
+
+def build_text_clip_json(prompt, profile_id="human", fps=30):
+    """Build a PROCEDURAL clip dict from a text prompt (no AI model).
+    Dance (2.4 s) and Kick (0.9 s) use the same keyframe recipes as web
+    module 54 buildDanceClip/buildKickClip; Wave and Idle are the same
+    style (sine / breathing). Returns {clip, source, procedural}."""
+    analysis = analyze_text_prompt(prompt)
+    if not analysis["matched"]:
+        raise ValueError("build_text_clip_json: prompt không khớp từ khoá nào "
+                         "(dance/kick/wave/idle): %r" % prompt)
+    profile = get_profile(profile_id)
+    hip_y = profile["bones"][0]["head"][2]  # hips head z (Blender space)
+    name = analysis["clip_name"]
+    tau = 2 * math.pi
+    if name == "Dance":
+        duration = 2.4
+        times = _times_for(duration, fps)
+        p = lambda t: (tau * t) / duration  # noqa: E731
+        tracks = {
+            "hips": _track_with_pos(
+                times,
+                lambda t: [2 * math.sin(p(t)), 6 * math.sin(p(t)), 8 * math.sin(2 * p(t))],
+                lambda t: [0.02 * math.sin(p(t)),
+                           hip_y + 0.02 * ((1 - math.cos(2 * p(t))) / 2), 0]),
+            "spine": _track(times, lambda t: [3 * math.sin(p(t) + 0.4), 0, 4 * math.sin(p(t))]),
+            "chest": _track(times, lambda t: [2 * math.sin(p(t)), -5 * math.sin(p(t)), 3 * math.sin(p(t))]),
+            "head": _track(times, lambda t: [2 * math.sin(p(t) + 0.8), 6 * math.sin(p(t)), 4 * math.sin(p(t))]),
+            "shoulder_L": _track(times, lambda t: [0, 30 * math.sin(p(t)), 35 + 25 * math.sin(2 * p(t))]),
+            "shoulder_R": _track(times, lambda t: [0, -30 * math.sin(p(t)), -(35 + 25 * math.sin(2 * p(t) + math.pi))]),
+            "upperLeg_L": _track(times, lambda t: [-18 * math.sin(p(t)), 0, 0]),
+            "upperLeg_R": _track(times, lambda t: [-18 * math.sin(p(t) + math.pi), 0, 0]),
+            "lowerLeg_L": _track(times, lambda t: [12 + 12 * math.sin(p(t) + 2.0), 0, 0]),
+            "lowerLeg_R": _track(times, lambda t: [12 + 12 * math.sin(p(t) + math.pi + 2.0), 0, 0]),
+        }
+    elif name == "Kick":
+        duration = 0.9
+        times = _times_for(duration, fps)
+        tracks = {
+            "hips": _track_with_pos(
+                times,
+                lambda t: [_kf(t, [[0, 0], [0.3, 6], [0.5, -6], [0.9, 0]]), 0, 0],
+                lambda t: [0, _kf(t, [[0, hip_y], [0.3, hip_y - 0.04], [0.5, hip_y + 0.02], [0.9, hip_y]]),
+                           _kf(t, [[0, 0], [0.3, 0.01], [0.5, 0.08], [0.9, 0]])]),
+            "upperLeg_R": _track(times, lambda t: [
+                _kf(t, [[0, 0], [0.3, 20], [0.5, -55], [0.7, -20], [0.9, 0]]), 0, 0]),
+            "lowerLeg_R": _track(times, lambda t: [
+                _kf(t, [[0, 5], [0.3, 55], [0.5, 8], [0.7, 20], [0.9, 5]]), 0, 0]),
+            "foot_R": _track(times, lambda t: [
+                _kf(t, [[0, 0], [0.3, -10], [0.5, 5], [0.9, 0]]), 0, 0]),
+            "upperLeg_L": _track(times, lambda t: [
+                _kf(t, [[0, 0], [0.3, 8], [0.5, -6], [0.9, 0]]), 0, 0]),
+            "shoulder_L": _track(times, lambda t: [0,
+                _kf(t, [[0, 0], [0.3, 12], [0.5, -18], [0.9, 0]]),
+                _kf(t, [[0, 0], [0.5, 25], [0.9, 0]])]),
+            "shoulder_R": _track(times, lambda t: [0,
+                _kf(t, [[0, 0], [0.3, -12], [0.5, 18], [0.9, 0]]),
+                _kf(t, [[0, 0], [0.5, -25], [0.9, 0]])]),
+        }
+    elif name == "Wave":
+        duration = 1.2
+        times = _times_for(duration, fps)
+        p = lambda t: (tau * t) / duration  # noqa: E731
+        tracks = {
+            "shoulder_R": _track(times, lambda t: [0, 0, 55 + 35 * math.sin(p(t))]),
+            "lowerArm_R": _track(times, lambda t: [0, 0, 25 * math.sin(p(t) + 0.6)]),
+            "head": _track(times, lambda t: [0, 4 * math.sin(p(t)), 0]),
+            "chest": _track(times, lambda t: [0, 3 * math.sin(p(t)), 0]),
+        }
+    else:  # Idle — breathing, 2.0 s, loopable (first == last frame).
+        duration = 2.0
+        times = _times_for(duration, fps)
+        p = lambda t: (tau * t) / duration  # noqa: E731
+        tracks = {
+            "chest": _track(times, lambda t: [2 * math.sin(p(t)), 0, 0]),
+            "head": _track(times, lambda t: [0, 0, 2 * math.sin(p(t))]),
+            "shoulder_L": _track(times, lambda t: [0, 0, 2 * math.sin(p(t))]),
+            "shoulder_R": _track(times, lambda t: [0, 0, -2 * math.sin(p(t))]),
+        }
+    clip = {"name": name, "duration": duration, "fps": fps,
+            "procedural": True, "source": "procedural-text-54-mirror",
+            "tracks": tracks}
+    return {"clip": clip, "source": "procedural-text-54-mirror",
+            "procedural": True, "prompt": prompt,
+            "note": "Clip procedural (công thức sin/keyframe như module 54) — KHÔNG phải mocap, KHÔNG dùng model AI."}
+
+
+# --- 53: mocap landmark parse (MediaPipe runs OUTSIDE Blender) --------------
+# 33 MediaPipe Pose landmarks, same order as web module 53 POSE_LANDMARKS.
+POSE_LANDMARKS_22 = [
+    "nose", "left_eye_inner", "left_eye", "left_eye_outer", "right_eye_inner",
+    "right_eye", "right_eye_outer", "left_ear", "right_ear", "mouth_left",
+    "mouth_right", "left_shoulder", "right_shoulder", "left_elbow",
+    "right_elbow", "left_wrist", "right_wrist", "left_pinky", "right_pinky",
+    "left_index", "right_index", "left_thumb", "right_thumb", "left_hip",
+    "right_hip", "left_knee", "right_knee", "left_ankle", "right_ankle",
+    "left_heel", "right_heel", "left_foot_index", "right_foot_index",
+]
+MOCAP_SOURCE = "mediapipe-poselandmarker-local"
+
+
+def _landmark_confidence(lm):
+    if not lm:
+        return 0.0
+    v = lm.get("visibility") if isinstance(lm.get("visibility"), (int, float)) else None
+    p = lm.get("presence") if isinstance(lm.get("presence"), (int, float)) else None
+    if v is not None and p is not None:
+        return (v + p) / 2
+    return v if v is not None else (p if p is not None else 0.0)
+
+
+def analyze_landmark_confidence(landmarks):
+    """Per-landmark confidence (visibility/presence), same as web 53."""
+    if not isinstance(landmarks, (list, tuple)) or len(landmarks) < 33:
+        return {"available": False,
+                "reason": "Need 33 landmarks, got %s" % (len(landmarks) if isinstance(landmarks, (list, tuple)) else 0)}
+    per_joint = {}
+    low, missing = [], []
+    total = 0.0
+    for i in range(33):
+        name = POSE_LANDMARKS_22[i]
+        c = _landmark_confidence(landmarks[i])
+        per_joint[name] = round(c, 3)
+        total += c
+        if c < 0.5:
+            low.append(name)
+        if c <= 0:
+            missing.append(name)
+    return {"available": True, "source": MOCAP_SOURCE, "per_joint": per_joint,
+            "mean_confidence": round(total / 33, 3),
+            "min_confidence": round(min(per_joint.values()), 3),
+            "low_joints": low, "missing_joints": missing, "occluded": low,
+            "note": "visibility < 0.5 = occluded / unreliable; = 0 = missing joint."}
+
+
+def landmarks_to_joints(landmarks, height_m=1.7, image_width=1280, image_height=720):
+    """33 MediaPipe landmarks (normalised x,y 0..1) -> joint positions in
+    metres (RIGA space, Y up). Scale: hip->nose in image ≈ 0.42 × height.
+    Same as web module 53 landmarksToJoints. z is relative MediaPipe
+    depth (origin at hips) — NOT measured depth."""
+    conf = analyze_landmark_confidence(landmarks)
+    if not conf.get("available"):
+        return conf
+
+    def lm(name):
+        return landmarks[POSE_LANDMARKS_22.index(name)]
+
+    def mid2(a, b):
+        return [(a["x"] + b["x"]) / 2, (a["y"] + b["y"]) / 2,
+                ((a.get("z") or 0) + (b.get("z") or 0)) / 2]
+
+    hip = mid2(lm("left_hip"), lm("right_hip"))
+    nose = lm("nose")
+    dist_px = math.hypot((nose["x"] - hip[0]) * image_width,
+                         (nose["y"] - hip[1]) * image_height)
+    scale = (0.42 * height_m) / dist_px if dist_px > 1e-6 else None
+
+    def to_m(p):
+        px, py = p["x"] * image_width, p["y"] * image_height
+        if scale is None:
+            return [px, py, 0.0]
+        z = p.get("z")
+        return [(px - image_width / 2) * scale,
+                (image_height / 2 - py) * scale,
+                (z * image_width * scale if isinstance(z, (int, float)) else 0.0)]
+
+    def p(name):
+        return to_m(lm(name))
+
+    def mid(a, b):
+        A, B = p(a), p(b)
+        return [(A[i] + B[i]) / 2 for i in range(3)]
+
+    chest = mid("left_shoulder", "right_shoulder")
+    nose_p = p("nose")
+    joints = {
+        "hips": mid("left_hip", "right_hip"),
+        "spine": [(mid("left_hip", "right_hip")[i] + chest[i]) / 2 for i in range(3)],
+        "chest": chest,
+        "neck": [chest[i] * 0.7 + nose_p[i] * 0.3 for i in range(3)],
+        "head": nose_p, "nose": nose_p,
+        "shoulder_L": p("left_shoulder"), "shoulder_R": p("right_shoulder"),
+        "elbow_L": p("left_elbow"), "elbow_R": p("right_elbow"),
+        "wrist_L": p("left_wrist"), "wrist_R": p("right_wrist"),
+        "hip_L": p("left_hip"), "hip_R": p("right_hip"),
+        "knee_L": p("left_knee"), "knee_R": p("right_knee"),
+        "ankle_L": p("left_ankle"), "ankle_R": p("right_ankle"),
+        "heel_L": p("left_heel"), "heel_R": p("right_heel"),
+        "footIndex_L": p("left_foot_index"), "footIndex_R": p("right_foot_index"),
+    }
+    joint_lm = {"hips": "left_hip", "spine": "left_hip", "chest": "left_shoulder",
+                "neck": "nose", "head": "nose", "nose": "nose",
+                "shoulder_L": "left_shoulder", "shoulder_R": "right_shoulder",
+                "elbow_L": "left_elbow", "elbow_R": "right_elbow",
+                "wrist_L": "left_wrist", "wrist_R": "right_wrist",
+                "hip_L": "left_hip", "hip_R": "right_hip",
+                "knee_L": "left_knee", "knee_R": "right_knee",
+                "ankle_L": "left_ankle", "ankle_R": "right_ankle",
+                "heel_L": "left_heel", "heel_R": "right_heel",
+                "footIndex_L": "left_foot_index", "footIndex_R": "right_foot_index"}
+    confidences = {joint: conf["per_joint"][lm_name] for joint, lm_name in joint_lm.items()}
+    return {"available": True, "source": MOCAP_SOURCE, "joints": joints,
+            "confidences": confidences, "mean_confidence": conf["mean_confidence"],
+            "scale_m_per_px": round(scale, 6) if scale is not None else None,
+            "height_assumed_m": height_m,
+            "depth_note": "z estimated from MediaPipe relative z (origin at hips) — not measured depth.",
+            "scale_note": "Metre scale from hip->nose ≈ 0.42 × height (estimate, stated)."}
+
+
+def recover_missing_joints(frames, min_confidence=0.5, max_gap=5):
+    """Linear interpolation of missing/low-confidence joints between
+    neighbouring frames (gap <= max_gap). Same as web module 53
+    recoverMissingJoints. frames: [{time, joints:{bone:[x,y,z]|None},
+    confidences?}]. Returns {frames, recovered, unrecoverable}."""
+    out = []
+    for f in frames:
+        out.append({"time": f["time"], "joints": dict(f.get("joints") or {}),
+                    "confidences": dict(f["confidences"]) if f.get("confidences") else None})
+
+    def is_missing(f, bone):
+        v = f["joints"].get(bone)
+        if not v:
+            return True
+        c = (f.get("confidences") or {}).get(bone)
+        return isinstance(c, (int, float)) and c < min_confidence
+
+    bones = set()
+    for f in out:
+        bones.update(f["joints"].keys())
+    recovered, unrecoverable = 0, []
+    for bone in bones:
+        i = 0
+        while i < len(out):
+            if not is_missing(out[i], bone):
+                i += 1
+                continue
+            j = i
+            while j < len(out) and is_missing(out[j], bone):
+                j += 1
+            gap = j - i
+            prev = out[i - 1]["joints"].get(bone) if i > 0 else None
+            nxt = out[j]["joints"].get(bone) if j < len(out) else None
+            if prev and nxt and gap <= max_gap:
+                for k in range(i, j):
+                    u = (k - i + 1) / (gap + 1)
+                    out[k]["joints"][bone] = [prev[d] + (nxt[d] - prev[d]) * u for d in range(3)]
+                    if out[k].get("confidences") is not None:
+                        out[k]["confidences"][bone] = 0.5
+                    recovered += 1
+            else:
+                unrecoverable.append({"bone": bone, "start": i, "gap": gap})
+            i = j
+    return {"frames": out, "recovered": recovered, "unrecoverable": unrecoverable}
+
+
+def _mat_mul(A, B):
+    return [[sum(A[i][k] * B[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def _mat_transpose(A):
+    return [[A[j][i] for j in range(3)] for i in range(3)]
+
+
+def _rotation_from_unit_vectors(a, b):
+    """Minimal-arc rotation matrix taking unit vector a to b (twist = 0).
+    Same as web module 53 rotationFromUnitVectors."""
+    v = _vcross(a, b)
+    c = _clamp(_vdot(a, b), -1.0, 1.0)
+    if c > 1 - 1e-9:
+        return [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    if c < -1 + 1e-9:
+        axis = _vnorm(_vcross(a, [1.0, 0.0, 0.0])) if abs(a[0]) < 0.9 \
+            else _vnorm(_vcross(a, [0.0, 1.0, 0.0]))
+        x, y, z = axis
+        return [[2 * x * x - 1, 2 * x * y, 2 * x * z],
+                [2 * x * y, 2 * y * y - 1, 2 * y * z],
+                [2 * x * z, 2 * y * z, 2 * z * z - 1]]
+    x, y, z = v
+    s = 1.0 / (1.0 + c)
+    return [[1 - s * (y * y + z * z), s * x * y - z, s * x * z + y],
+            [s * x * y + z, 1 - s * (x * x + z * z), s * y * z - x],
+            [s * x * z - y, s * y * z + x, 1 - s * (x * x + y * y)]]
+
+
+def _mat_to_euler_xyz_deg(R):
+    """R = Rx * Ry * Rz -> Euler XYZ (deg). Same as web module 53."""
+    sy = _clamp(R[0][2], -1.0, 1.0)
+    y = math.asin(sy)
+    if abs(math.cos(y)) > 1e-6:
+        x = math.atan2(-R[1][2], R[2][2])
+        z = math.atan2(-R[0][1], R[0][0])
+    else:
+        x = math.atan2(R[1][0], R[1][1])
+        z = 0.0
+    d = 180.0 / math.pi
+    return [x * d, y * d, z * d]
+
+
+# Mocap joint -> bone: [originJoint, distalJoint]. Same as web module 53.
+BONE_JOINTS_22 = {
+    "hips": ["hips", "chest"], "spine": ["hips", "chest"],
+    "chest": ["chest", "neck"], "neck": ["chest", "neck"],
+    "head": ["neck", "nose"],
+    "shoulder_L": ["chest", "shoulder_L"], "shoulder_R": ["chest", "shoulder_R"],
+    "upperArm_L": ["shoulder_L", "elbow_L"], "upperArm_R": ["shoulder_R", "elbow_R"],
+    "lowerArm_L": ["elbow_L", "wrist_L"], "lowerArm_R": ["elbow_R", "wrist_R"],
+    "upperLeg_L": ["hip_L", "knee_L"], "upperLeg_R": ["hip_R", "knee_R"],
+    "lowerLeg_L": ["knee_L", "ankle_L"], "lowerLeg_R": ["knee_R", "ankle_R"],
+    "foot_L": ["ankle_L", "footIndex_L"], "foot_R": ["ankle_R", "footIndex_R"],
+}
+
+
+def _tpose_directions_addon(profile):
+    """T-pose bone directions in RIGA space, derived from the addon's
+    Blender-space profile (head/tail). Conversion Blender [x,y,z] ->
+    RIGA [x, z, -y]. Direction of a bone = offset to its first child
+    (shoulder: its own offset; head: [0,0,1] facing). Same idea as web
+    module 53 tposeDirections."""
+    bones = profile.get("bones", [])
+    by_name = {b["name"]: b for b in bones}
+    child_of = {}
+    for b in bones:
+        if b.get("parent") and b["parent"] not in child_of:
+            child_of[b["parent"]] = b
+
+    def to_riga(v):
+        return [v[0], v[2], -v[1]]
+
+    def offset(a, b):
+        return _vsub(to_riga(b["head"]), to_riga(a["head"]))
+
+    direction = {}
+    for b in bones:
+        name = b["name"]
+        if name in ("shoulder_L", "shoulder_R"):
+            v = _vsub(to_riga(b["tail"]), to_riga(b["head"]))
+        elif name in child_of:
+            v = offset(b, child_of[name])
+        elif name == "head":
+            v = [0.0, 0.0, 1.0]
+        else:
+            v = _vsub(to_riga(b["tail"]), to_riga(b["head"]))
+        direction[name] = _vnorm(v)
+    return {"dir": direction, "by_name": by_name}
+
+
+def joint_frames_to_clip(joint_frames, profile, fps=30, name="MocapClip"):
+    """Joint position frames -> clip dict with local Euler rotations
+    (minimal-arc from T-pose, twist = 0) + hips positions (root motion).
+    Same as web module 53 jointFramesToClip. Raises when fewer than 2
+    frames, when a frame lacks hips, or when no track can be built.
+    Bones without a mocap joint pair are listed in skipped_bones."""
+    if not isinstance(joint_frames, (list, tuple)) or len(joint_frames) < 2:
+        raise ValueError("joint_frames_to_clip: need at least 2 joint frames")
+    if not profile or not isinstance(profile.get("bones"), list):
+        raise ValueError("joint_frames_to_clip: need a profile with bones[]")
+    if any(not f.get("joints", {}).get("hips") for f in joint_frames):
+        raise ValueError("joint_frames_to_clip: a frame is missing the hips joint (root is mandatory)")
+    t_dir = _tpose_directions_addon(profile)["dir"]
+    by_name = {b["name"]: b for b in profile["bones"]}
+    t0 = joint_frames[0]["time"]
+    times = [round(f["time"] - t0, 4) for f in joint_frames]
+    duration = times[-1]
+    tracks = {}
+    skipped = []
+    travel_m = {}
+    world_by_bone = {}
+    for bone in profile["bones"]:
+        pair = BONE_JOINTS_22.get(bone["name"])
+        if not pair:
+            skipped.append({"bone": bone["name"], "reason": "no mocap joint map"})
+            continue
+        o_key, d_key = pair
+        rots = []
+        ok = True
+        for f in joint_frames:
+            o = f["joints"].get(o_key)
+            d = f["joints"].get(d_key)
+            if not o or not d:
+                ok = False
+                break
+            obs = _vnorm(_vsub(d, o))
+            if not all(math.isfinite(x) for x in obs):
+                ok = False
+                break
+            rots.append({"world": _rotation_from_unit_vectors(t_dir[bone["name"]], obs),
+                         "obs": obs})
+        if not ok:
+            skipped.append({"bone": bone["name"],
+                            "reason": "missing joint %s/%s in 1+ frames" % (o_key, d_key)})
+            continue
+        parent = by_name[bone["name"]].get("parent")
+        parent_world = world_by_bone.get(parent) if parent else None
+        local_rots = []
+        my_world = []
+        for i in range(len(joint_frames)):
+            w = rots[i]["world"]
+            local = _mat_mul(_mat_transpose(parent_world[i]), w) if parent_world else w
+            local_rots.append([round(v, 4) for v in _mat_to_euler_xyz_deg(local)])
+            my_world.append(w)
+        world_by_bone[bone["name"]] = my_world
+        d0 = joint_frames[0]["joints"][d_key]
+        travel = max(math.sqrt(sum((f["joints"][d_key][k] - d0[k]) ** 2 for k in range(3)))
+                     for f in joint_frames)
+        travel_m[bone["name"]] = round(travel, 4)
+        tracks[bone["name"]] = {"times": list(times), "rotationsDeg": local_rots}
+    if tracks.get("hips"):
+        tracks["hips"]["positions"] = [[round(v, 5) for v in f["joints"]["hips"]]
+                                       for f in joint_frames]
+    if not tracks:
+        raise ValueError("joint_frames_to_clip: no track could be built (missing mocap joints)")
+    clip = {"name": name, "duration": round(duration, 4), "fps": fps,
+            "procedural": False, "mocap": True, "source": MOCAP_SOURCE,
+            "tracks": tracks}
+    return {"clip": clip, "skipped_bones": skipped, "travel_m": travel_m,
+            "note": "Minimal-arc rotation from T-pose (twist = 0); missing joints skip the track and are listed."}
+
+
+# --- FBX report (honest, same shape as web module 61 exportFbxReport) ------
+FBX_ADDON_CLI_22 = ("blender --background --python js/riga2/25-blender-addon.py "
+                    "-- --export out.fbx --export-fmt fbx")
+
+
+def export_fbx_report(profile=None, clips=None, blender_evidence=None):
+    """Honest FBX report (pure python, mirrors web module 61).
+    available is True ONLY when blender_evidence proves a real FBX was
+    exported by Blender (magicOk + validated + fbxBytes > 0)."""
+    bones = len(profile.get("bones", [])) if isinstance(profile, dict) else 0
+    evidence = blender_evidence or {}
+    evidence_ok = bool(evidence.get("magic_ok") is True
+                       and evidence.get("validated") is True
+                       and isinstance(evidence.get("fbx_bytes"), (int, float))
+                       and evidence["fbx_bytes"] > 0)
+    report = {
+        "format": "fbx", "available": evidence_ok,
+        "web_can_write_fbx_binary": False,
+        "reason": "FBX binary thật đã được Blender addon 25 export (bằng chứng kèm theo) — web chỉ làm cầu nối, không tự viết FBX."
+                  if evidence_ok else
+                  "Web (three.js GLTFExporter) KHÔNG viết được file FBX nhị phân thật — "
+                  "chỉ xuất được dữ liệu trung gian JSON + cần Blender addon 25 để ghi FBX binary thật.",
+        "intermediate": {
+            "profile_id": profile.get("id") if isinstance(profile, dict) else None,
+            "bones": bones,
+            "clips": [{"name": c.get("name"), "duration": c.get("duration"),
+                       "fps": c.get("fps"),
+                       "tracks": list((c.get("tracks") or {}).keys())}
+                      for c in (clips or [])],
+        },
+        "addon": {"file": "js/riga2/25-blender-addon.py",
+                  "functions": ["export_fbx", "export_character"],
+                  "operator": "riga2.export_fbx", "cli": FBX_ADDON_CLI_22,
+                  "note": "In Blender: operator riga2.export_fbx (panel RIGA 2.0) or CLI --export/--export-fmt fbx; exports via bpy.ops.export_scene.fbx (bake_anim=True)."},
+        "steps": [
+            "1. Web: exportFbxReport() exports intermediate JSON (profile + clip) — not FBX.",
+            "2. Blender: run export_fbx(armature, 'out.fbx') or operator riga2.export_fbx.",
+            "3. Check: validate_export_file('out.fbx') — magic 'Kaydara', size > 0.",
+            "4. Pass blender_evidence {fbx_bytes, magic_ok=True, validated=True} to export_fbx_report() to flip available to True.",
+        ],
+    }
+    if evidence_ok:
+        report["evidence"] = dict(evidence)
+    return report
+
+
+# ===========================================================================
+# F.7b — Blender-only mirrors (guarded by HAS_BPY at call sites)
+# ===========================================================================
+
+def _chain_bone_names(arm_obj, chain):
+    """[root, mid, end] pose-bone names for a 2-bone IK chain."""
+    end = arm_obj.pose.bones[chain["bone"]]
+    mid = end.parent
+    root = mid.parent if mid is not None else None
+    if mid is None or root is None:
+        raise ValueError("_chain_bone_names: chain %s has no 2-bone parent chain" % chain["bone"])
+    return [root.name, mid.name, end.name]
+
+
+def _bone_world_pos(arm_obj, bone_name, which="head"):
+    pb = arm_obj.pose.bones[bone_name]
+    local = pb.head if which == "head" else pb.tail
+    return list(arm_obj.matrix_world @ local)
+
+
+def apply_multi_target_ik(arm_obj, profile, chain_ids=None):
+    """Create IK constraints for several chains at once (44 mirror).
+    Each chain gets a target Empty at the end bone's tail + a pole Empty
+    from the profile, exactly like add_ik_constraints, but per-chain so
+    callers can pick a subset. Chains that already have an IK constraint
+    are skipped (reported, not duplicated). Returns {applied, skipped}."""
+    _require_bpy("apply_multi_target_ik")
+    applied, skipped = {}, []
+    for chain_id, chain in profile["ikChains"].items():
+        if chain_ids is not None and chain_id not in chain_ids:
+            continue
+        pb = arm_obj.pose.bones[chain["bone"]]
+        if any(c.type == "IK" for c in pb.constraints):
+            skipped.append(chain_id)
+            continue
+        tail_world = arm_obj.matrix_world @ pb.tail
+        target = _make_empty("IK_%s_%s" % (profile["id"], chain_id), tail_world)
+        pole = _make_empty("IK_%s_%s_Pole" % (profile["id"], chain_id), chain["pole"])
+        con = pb.constraints.new("IK")
+        con.name = "IK_%s" % chain_id
+        con.target = target
+        con.pole_target = pole
+        con.chain_count = int(chain["chain_count"])
+        con.pole_angle = math.radians(chain.get("pole_angle_deg", 0))
+        con.use_rotation = False
+        applied[chain_id] = {"constraint": con.name, "target": target.name,
+                             "pole": pole.name, "chain_count": con.chain_count}
+    return {"applied": applied, "skipped": skipped}
+
+
+def auto_place_pole_targets(arm_obj, profile):
+    """Auto pole placement (45 mirror): for every IK chain, read the
+    current root/mid/end world positions, compute auto_pole_placement,
+    and move the chain's pole Empty there. Returns {chain: {pole_pos,
+    bend_dir, distance}} (RIGA-space values are converted back to
+    Blender space for the Empty location)."""
+    _require_bpy("auto_place_pole_targets")
+    result = {}
+    for chain_id, chain in profile["ikChains"].items():
+        pb = arm_obj.pose.bones[chain["bone"]]
+        con = next((c for c in pb.constraints if c.type == "IK"), None)
+        if con is None or con.pole_target is None:
+            continue
+        root_name, mid_name, end_name = _chain_bone_names(arm_obj, chain)
+        # Blender [x,y,z] -> RIGA [x,z,-y] for the pure computation.
+        def to_riga(p):
+            return [p[0], p[2], -p[1]]
+        root = to_riga(_bone_world_pos(arm_obj, root_name, "head"))
+        mid = to_riga(_bone_world_pos(arm_obj, mid_name, "head"))
+        end = to_riga(_bone_world_pos(arm_obj, end_name, "tail"))
+        placed = auto_pole_placement(root, mid, end)
+        pole_riga = placed["pole_pos"]
+        # RIGA [x,y,z] -> Blender [x,-z,y].
+        pole_blender = Vector((pole_riga[0], -pole_riga[2], pole_riga[1]))
+        con.pole_target.location = pole_blender
+        result[chain_id] = {"pole_pos": [round(v, 4) for v in pole_blender],
+                            "bend_dir": [round(v, 4) for v in placed["bend_dir"]],
+                            "distance": round(placed["distance"], 4)}
+    return result
+
+
+def set_joint_limit_constraints(arm_obj, bone_name, joint="elbow"):
+    """Joint limits (46 mirror) as a real Blender LIMIT_ROTATION
+    constraint on the hinge axis (elbow/knee: z; wrist/ankle: x).
+    LIMIT: this clamps the pose bone's LOCAL rotation on the hinge axis;
+    it approximates the bend angle — it is NOT the exact 3D interior
+    angle (see apply_joint_limits_to_chain for the exact solver-side
+    clamp). Returns the applied limits."""
+    _require_bpy("set_joint_limit_constraints")
+    if joint not in JOINT_LIMITS_22:
+        raise ValueError("set_joint_limit_constraints: unknown joint %r" % joint)
+    pb = arm_obj.pose.bones.get(bone_name)
+    if pb is None:
+        raise ValueError("set_joint_limit_constraints: no pose bone %r" % bone_name)
+    lim = JOINT_LIMITS_22[joint]
+    axis = JOINT_HINGE_AXIS[joint]
+    con = pb.constraints.new("LIMIT_ROTATION")
+    con.name = "Limit_%s" % joint
+    con.owner_space = "LOCAL"
+    for ax in ("x", "y", "z"):
+        setattr(con, "use_limit_%s" % ax, ax == axis)
+    if "min_bend_deg" in lim:
+        # Bend 0..max maps to local rotation 0..max on the hinge axis
+        # (elbow/knee bend forward from straight).
+        setattr(con, "min_%s" % axis, math.radians(lim["min_bend_deg"]))
+        setattr(con, "max_%s" % axis, math.radians(lim["max_bend_deg"]))
+        applied = {"min_deg": lim["min_bend_deg"], "max_deg": lim["max_bend_deg"]}
+    else:
+        setattr(con, "min_%s" % axis, math.radians(lim["min_deg"]))
+        setattr(con, "max_%s" % axis, math.radians(lim["max_deg"]))
+        applied = {"min_deg": lim["min_deg"], "max_deg": lim["max_deg"]}
+    return {"bone": bone_name, "joint": joint, "axis": axis,
+            "constraint": con.name, **applied,
+            "note": "Local hinge-axis clamp (approximation of the bend angle)."}
+
+
+def apply_spine_ik(arm_obj, chain_bones, target_name=None):
+    """Spine IK (47 mirror): one IK constraint on the last spine bone
+    with chain_count = len(chain_bones), target Empty at its tail.
+    Returns {constraint, target, chain_count}."""
+    _require_bpy("apply_spine_ik")
+    if not chain_bones or len(chain_bones) < 2:
+        raise ValueError("apply_spine_ik: chain_bones needs at least 2 bones")
+    tip_name = chain_bones[-1]
+    pb = arm_obj.pose.bones.get(tip_name)
+    if pb is None:
+        raise ValueError("apply_spine_ik: no pose bone %r" % tip_name)
+    target = _make_empty(target_name or ("IK_Spine_%s" % tip_name),
+                         arm_obj.matrix_world @ pb.tail)
+    con = pb.constraints.new("IK")
+    con.name = "IK_Spine"
+    con.target = target
+    con.chain_count = len(chain_bones)
+    con.use_rotation = False
+    return {"constraint": con.name, "target": target.name,
+            "chain_count": con.chain_count, "chain": list(chain_bones)}
+
+
+def apply_spline_ik(arm_obj, chain_bones, curve_obj):
+    """Spline IK (47 mirror): SPLINE_IK constraint on the last bone,
+    targeting a curve object. Returns {constraint, chain_count} or
+    {skipped, reason} when no curve object is given."""
+    _require_bpy("apply_spline_ik")
+    if curve_obj is None:
+        return {"skipped": True, "reason": "no curve object given (Spline IK needs a curve)",
+                "chain": list(chain_bones or [])}
+    if not chain_bones or len(chain_bones) < 2:
+        raise ValueError("apply_spline_ik: chain_bones needs at least 2 bones")
+    tip_name = chain_bones[-1]
+    pb = arm_obj.pose.bones.get(tip_name)
+    if pb is None:
+        raise ValueError("apply_spline_ik: no pose bone %r" % tip_name)
+    con = pb.constraints.new("SPLINE_IK")
+    con.name = "SplineIK"
+    con.target = curve_obj
+    con.chain_count = len(chain_bones)
+    return {"constraint": con.name, "target": curve_obj.name,
+            "chain_count": con.chain_count, "chain": list(chain_bones)}
+
+
+def apply_tail_ik(arm_obj, tail_bones, target_name=None):
+    """Tail IK (47 mirror): IK constraint on the tail tip bone.
+    Returns {constraint, target, chain_count}."""
+    _require_bpy("apply_tail_ik")
+    if not tail_bones or len(tail_bones) < 2:
+        raise ValueError("apply_tail_ik: tail_bones needs at least 2 bones")
+    tip_name = tail_bones[-1]
+    pb = arm_obj.pose.bones.get(tip_name)
+    if pb is None:
+        raise ValueError("apply_tail_ik: no pose bone %r" % tip_name)
+    target = _make_empty(target_name or ("IK_Tail_%s" % tip_name),
+                         arm_obj.matrix_world @ pb.tail)
+    con = pb.constraints.new("IK")
+    con.name = "IK_Tail"
+    con.target = target
+    con.chain_count = len(tail_bones)
+    con.use_rotation = False
+    return {"constraint": con.name, "target": target.name,
+            "chain_count": con.chain_count, "chain": list(tail_bones)}
+
+
+def apply_ground_contact(arm_obj, foot_bone, ground_y=0.0):
+    """Ground contact (47 mirror): LIMIT_LOCATION on the foot bone,
+    min Z = ground_y (Blender Z up). Returns the applied limit."""
+    _require_bpy("apply_ground_contact")
+    pb = arm_obj.pose.bones.get(foot_bone)
+    if pb is None:
+        raise ValueError("apply_ground_contact: no pose bone %r" % foot_bone)
+    con = pb.constraints.new("LIMIT_LOCATION")
+    con.name = "GroundContact"
+    con.owner_space = "WORLD"
+    con.use_min_z = True
+    con.min_z = float(ground_y)
+    con.use_max_z = False
+    con.use_min_x = con.use_max_x = False
+    con.use_min_y = con.use_max_y = False
+    return {"bone": foot_bone, "constraint": con.name,
+            "ground_y": float(ground_y), "space": "WORLD"}
+
+
+def create_action_from_text_prompt(arm_obj, prompt, profile_id="human", fps=30):
+    """Text-to-anim (54 mirror): build the procedural clip JSON from
+    the prompt, then create a Blender action from it. LIMIT: the action
+    is rotation-only (create_action_from_clip_json keyframes rotation;
+    hips positions are NOT keyframed). Returns the action report +
+    the prompt analysis."""
+    _require_bpy("create_action_from_text_prompt")
+    built = build_text_clip_json(prompt, profile_id=profile_id, fps=fps)
+    report = create_action_from_clip_json(arm_obj, built["clip"])
+    report["prompt"] = prompt
+    report["procedural"] = True
+    report["source"] = built["source"]
+    return report
+
+
+def create_action_from_mocap_joints(arm_obj, joint_frames, profile_id="human",
+                                    fps=30, name="MocapClip"):
+    """Mocap import (53 mirror): joint position frames (from
+    landmarks_to_joints, MediaPipe runs outside Blender) -> clip JSON
+    -> Blender action. Returns the action report + travel/skipped info.
+    LIMIT: rotations are minimal-arc (twist = 0), same as module 53."""
+    _require_bpy("create_action_from_mocap_joints")
+    profile = get_profile(profile_id)
+    built = joint_frames_to_clip(joint_frames, profile, fps=fps, name=name)
+    report = create_action_from_clip_json(arm_obj, built["clip"], name=name)
+    report["skipped_bones"] = built["skipped_bones"]
+    report["travel_m"] = built["travel_m"]
+    report["mocap"] = True
+    return report
+
+
 # ---------------------------------------------------------------------------
 # Blender UI: operator + sidebar panel (registered only inside Blender)
 # ---------------------------------------------------------------------------
@@ -1857,6 +3369,32 @@ if HAS_BPY:
                         % (arm.name, len(arm.data.bones), len(result["ik"])))
             return {"FINISHED"}
 
+    class RIGA2_OT_export_fbx(bpy.types.Operator):
+        """Export the active armature (or whole scene) to a real FBX binary
+        via bpy.ops.export_scene.fbx — the real FBX path for item 2003
+        (the web side cannot write FBX; see export_fbx_report)."""
+        bl_idname = "riga2.export_fbx"
+        bl_label = "Export FBX (Blender)"
+        bl_options = {"REGISTER", "UNDO"}
+
+        filepath: bpy.props.StringProperty(
+            name="FBX path", default="//riga2_export.fbx", subtype="FILE_PATH")
+
+        def execute(self, context):
+            arm = context.active_object
+            if arm is None or arm.type != "ARMATURE":
+                arm = next((o for o in context.scene.objects if o.type == "ARMATURE"), None)
+            path = bpy.path.abspath(self.filepath)
+            report = export_fbx(arm, path)
+            valid = validate_export_file(path, "fbx")
+            self.report({"INFO"}, "FBX exported: %s (%d bytes, valid=%s)"
+                        % (path, report["bytes"], valid["ok"]))
+            return {"FINISHED"}
+
+        def invoke(self, context, event):
+            context.window_manager.fileselect_add(self)
+            return {"RUNNING_MODAL"}
+
     class RIGA2_PT_panel(bpy.types.Panel):
         bl_label = "RIGA 2.0"
         bl_idname = "RIGA2_PT_panel"
@@ -1872,8 +3410,10 @@ if HAS_BPY:
             layout.label(text="Limits: bare armature only —")
             layout.label(text="no mesh, no skin weights,")
             layout.label(text="no mocap. Idle is procedural.")
+            layout.operator("riga2.export_fbx", text="Export FBX (Blender)")
+            layout.label(text="FBX: real binary via Blender (web cannot).")
 
-    CLASSES = (RIGA2_OT_build_rig, RIGA2_PT_panel)
+    CLASSES = (RIGA2_OT_build_rig, RIGA2_OT_export_fbx, RIGA2_PT_panel)
 
     def register():
         for cls in CLASSES:

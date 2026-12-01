@@ -69,8 +69,13 @@ function trackBoneName(trackName) {
 }
 
 // plainClipToThreeClip(THREE, clip) => THREE.AnimationClip.
-// rotationsDeg -> QuaternionKeyframeTrack `.bone.quaternion` (Euler XYZ);
-// positions (nếu có) -> VectorKeyframeTrack `.bone.position`. times giữ nguyên.
+// rotationsDeg -> QuaternionKeyframeTrack `bone.quaternion` (Euler XYZ);
+// positions (nếu có) -> VectorKeyframeTrack `bone.position`. times giữ nguyên.
+// QUAN TRỌNG (RIGA 2.2, bug gốc từ 2.0): tên track KHÔNG có dấu '.' đầu —
+// three r187 PropertyBinding.parseTrackName('.hips.quaternion') cho nodeName
+// '.hips' (dấu '.' dính vào tên) nên mixer + GLTFExporter không tìm được
+// xương nào: clip procedural phát mà rig đứng yên + export GLB 0 channels.
+// Tên đúng là `hips.quaternion` (không dấu đầu) thì findNode khớp.
 export function plainClipToThreeClip(THREE, clip) {
   if (!THREE?.AnimationClip || !THREE?.QuaternionKeyframeTrack || !THREE?.VectorKeyframeTrack) {
     throw new Error('plainClipToThreeClip: THREE thiếu AnimationClip/KeyframeTrack.');
@@ -85,12 +90,12 @@ export function plainClipToThreeClip(THREE, clip) {
     if (Array.isArray(track.rotationsDeg) && track.rotationsDeg.length) {
       const values = [];
       for (const e of track.rotationsDeg) values.push(...eulerDegToQuat(e));
-      tracks.push(new THREE.QuaternionKeyframeTrack(`.${bone}.quaternion`, times, values));
+      tracks.push(new THREE.QuaternionKeyframeTrack(`${bone}.quaternion`, times, values));
     }
     if (Array.isArray(track.positions) && track.positions.length) {
       const values = [];
       for (const p of track.positions) values.push(...p);
-      tracks.push(new THREE.VectorKeyframeTrack(`.${bone}.position`, times, values));
+      tracks.push(new THREE.VectorKeyframeTrack(`${bone}.position`, times, values));
     }
   }
   return new THREE.AnimationClip(clip.name ?? 'Clip', duration, tracks);

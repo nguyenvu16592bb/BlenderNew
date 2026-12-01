@@ -8,6 +8,7 @@
 
 import importlib.util
 import json
+import math
 import os
 import sys
 import tempfile
@@ -195,6 +196,196 @@ check("version detection without bpy",
                                       "version_string": None})
 check("connection status without bpy",
       addon.connection_status()["connected"] is False)
+
+# --- F.7 (RIGA 2.2): pure mirrors of web modules 44-47, 53-55 ------------
+check("addon version 2.2.0", addon.ADDON_VERSION == (2, 2, 0))
+
+# 44: FABRIK + two-bone + multi-target
+fab = addon._fabrik([[0, 0, 0], [0.3, 0, 0], [0.6, 0, 0]], [0.3, 0.3, 0], [0.3, 0.3])
+check("f7 fabrik reaches target", fab["converged"] and fab["error"] < 0.001,
+      "error=%.5f" % fab["error"])
+fab_far = addon._fabrik([[0, 0, 0], [0.3, 0, 0], [0.6, 0, 0]], [5, 0, 0], [0.3, 0.3])
+check("f7 fabrik unreachable honest", not fab_far["converged"] and not fab_far["reachable"]
+      and fab_far["error"] > 1, "error=%.3f" % fab_far["error"])
+tb = addon.solve_two_bone([0, 0, 0], [0.3, 0, 0], [0.3, 0.3, 0], [0.3, -0.3, 0], 0.3, 0.3)
+check("f7 two-bone reaches target", addon.math.dist(tb["end_pos"], [0.3, 0.3, 0]) < 0.001
+      and tb["reachable"], "elbow=%.1f" % tb["elbow_angle_deg"])
+mt = addon.solve_multi_target([
+    {"name": "arm_L", "points": [[0, 0, 0], [0.3, 0, 0], [0.6, 0, 0]], "lengths": [0.3, 0.3],
+     "target": [0.3, 0.3, 0], "weight": 1, "priority": 2},
+    {"name": "arm_R", "points": [[0, 0, 0], [0.3, 0, 0], [0.6, 0, 0]], "lengths": [0.3, 0.3],
+     "target": [0.5, 0.1, 0], "weight": 0.5, "priority": 1},
+])
+check("f7 multi-target priority order + weight blend",
+      mt["solved_order"] == ["arm_L", "arm_R"] and mt["results"][0]["converged"]
+      and mt["results"][1]["error"] > 0.05,
+      "order=%s errors=%.3f/%.3f" % (mt["solved_order"], mt["results"][0]["error"], mt["results"][1]["error"]))
+
+# 45: auto pole + flip
+pole = addon.auto_pole_placement([0, 0, 0], [0.3, 0.1, 0], [0.6, 0, 0])
+check("f7 auto pole on bend side", pole["pole_pos"][1] > 0.1 and pole["distance"] > 0,
+      "pole=%s" % ([round(v, 3) for v in pole["pole_pos"]],))
+pa = addon.pole_angle([0, 0, 0], [0.3, 0.1, 0], [0.6, 0, 0], pole["pole_pos"])
+check("f7 pole angle ~0 on bend side", pa["angle_deg"] < 1, "angle=%.2f" % pa["angle_deg"])
+flip = addon.detect_pole_flip([0.3, 0.5, 0], [0.3, -0.5, 0], [0, 0, 0], [0.6, 0, 0])
+check("f7 pole flip detected", flip["flipped"] and flip["dot"] < 0, "dot=%.2f" % flip["dot"])
+fixed = addon.correct_pole_flip([0.3, -0.5, 0], [0, 0, 0], [0.6, 0, 0], [0.3, 0.5, 0])
+check("f7 pole flip corrected back", fixed["corrected"] and fixed["pole_pos"][1] > 0,
+      "pole=%s" % ([round(v, 3) for v in fixed["pole_pos"]],))
+
+# 46: joint limits
+check("f7 clamp elbow 200 -> 180", addon.clamp_elbow_angle(200)["angle_deg"] == 180)
+check("f7 clamp elbow 10 -> 35", addon.clamp_elbow_angle(10)["angle_deg"] == 35)
+check("f7 clamp elbow 90 unchanged", addon.clamp_elbow_angle(90)["within_limits"])
+check("f7 clamp knee 10 -> 45", addon.clamp_knee_angle(10)["angle_deg"] == 45)
+check("f7 clamp wrist 100 -> 70", addon.clamp_wrist_angle(100)["angle_deg"] == 70)
+check("f7 clamp ankle -60 -> -45", addon.clamp_ankle_angle(-60)["angle_deg"] == -45)
+check("f7 clamp bend elbow 200 -> 145", addon.clamp_joint_bend("elbow", 200)["bend_deg"] == 145)
+lim = addon.apply_joint_limits_to_chain([[0, 0, 0], [0.3, 0, 0], [0.05, 0.02, 0]], "elbow")
+check("f7 apply joint limits clamps bend <= 145",
+      lim["clamped"] and lim["bend_deg"] <= 145.001,
+      "bend=%.2f clamped=%s" % (lim["bend_deg"], lim["clamped"]))
+
+# 47: spine / spline / tail / ground / plant foot
+spine = addon.solve_spine_ik([[0, 0, 0], [0, 0.2, 0], [0, 0.4, 0], [0, 0.6, 0]],
+                             [0.3, 0.5, 0], [0.2, 0.2, 0.2], max_bend_deg=15)
+check("f7 spine ik bend capped", spine["max_bend_deg"] <= 15.5,
+      "maxBend=%.2f error=%.4f" % (spine["max_bend_deg"], spine["error"]))
+spl = addon.solve_spline_ik([[0, 0, 0], [0.2, 0, 0], [0.4, 0, 0], [0.6, 0, 0]],
+                            [[0, 0, 0], [0.2, 0.1, 0], [0.4, 0, 0], [0.6, 0.1, 0]],
+                            [0.2, 0.2, 0.2])
+check("f7 spline ik on curve, drift small", spl["max_length_drift_m"] < 0.02
+      and spl["curve_length_m"] > 0.6,
+      "drift=%.4f curve=%.3f" % (spl["max_length_drift_m"], spl["curve_length_m"]))
+tail = addon.solve_tail_ik([[0, 0, 0], [0.2, 0, 0], [0.4, 0, 0], [0.6, 0, 0]],
+                           [0.5, 0.2, 0], [0.2, 0.2, 0.2], wave_amp=0.02)
+check("f7 tail ik reaches target", tail["converged"] and tail["error"] < 0.001,
+      "error=%.5f" % tail["error"])
+ground = addon.solve_ground_contact_ik([[0, 1, 0], [0, 0.5, 0], [0, 0, 0]],
+                                       [0.3, -0.2, 0], [0.7, 0.7], ground_y=0.0)
+check("f7 ground contact clamps foot to y=0", ground["contact"]
+      and abs(ground["points"][-1][1]) < 0.001,  # FABRIK tolerance 0.001, như web 47
+      "end=%s" % ([round(v, 4) for v in ground["points"][-1]],))
+plant = addon.plant_foot(
+    [{"time": 0.0, "pos": [0.0, 0.03, 0]}, {"time": 0.1, "pos": [0.05, 0.03, 0]},
+     {"time": 0.2, "pos": [0.1, 0.03, 0]}, {"time": 0.3, "pos": [0.15, 0.03, 0]}],
+    [[0.0, 0.3]])
+check("f7 plant foot slide -> 0", plant["slide_before_m"] > 0.04
+      and plant["slide_after_m"] < 1e-9,
+      "slide %.3f -> %.5f" % (plant["slide_before_m"], plant["slide_after_m"]))
+
+# 55: jitter / one-euro / median
+noisy = [0, 5, -4, 6, -5, 4, -3, 5, -4, 3, 0, 1, 0, -1, 0]
+med = addon.median_filter([0, 0, 10, 0, 0], 3)
+check("f7 median filter kills spike", med == [0, 0, 0, 0, 0], str(med))
+jitter_clip = {"name": "J", "fps": 30, "tracks": {
+    "upperArm_L": {"times": [i / 30 for i in range(len(noisy))],
+                   "rotationsDeg": [[v, 0, 0] for v in noisy]}}}
+before = addon.measure_jitter(jitter_clip)
+cleaned = addon.remove_jitter_clip(jitter_clip, method="one-euro")
+check("f7 one-euro reduces jitter", before["mean_step_deg"] > 2
+      and cleaned["after"]["mean_step_deg"] < before["mean_step_deg"]
+      and cleaned["reduction_pct"] > 20,
+      "%.2f -> %.2f deg (-%.1f%%)" % (before["mean_step_deg"], cleaned["after"]["mean_step_deg"], cleaned["reduction_pct"]))
+check("f7 remove_jitter does not mutate input",
+      jitter_clip["tracks"]["upperArm_L"]["rotationsDeg"][1] == [5, 0, 0])
+cleaned_m = addon.remove_jitter_clip(jitter_clip, method="median")
+check("f7 median jitter reduces too",
+      cleaned_m["after"]["mean_step_deg"] < before["mean_step_deg"])
+
+# 54: text-to-anim (procedural)
+ana = addon.analyze_text_prompt("nhân vật múa thật đẹp")
+check("f7 text prompt múa -> Dance", ana["matched"] and ana["clip_name"] == "Dance", str(ana))
+built = addon.build_text_clip_json("múa", profile_id="human")
+check("f7 build Dance clip 2.4s procedural", built["clip"]["name"] == "Dance"
+      and built["clip"]["duration"] == 2.4 and built["procedural"]
+      and "hips" in built["clip"]["tracks"] and built["clip"]["tracks"]["hips"]["positions"],
+      "tracks=%d" % len(built["clip"]["tracks"]))
+built_kick = addon.build_text_clip_json("đá cao", profile_id="human")
+check("f7 build Kick clip 0.9s", built_kick["clip"]["name"] == "Kick"
+      and built_kick["clip"]["duration"] == 0.9)
+expect_raises("f7 unknown prompt raises", ValueError,
+              addon.build_text_clip_json, "xyzzy plugh")
+
+# 53: mocap landmark parse + joint frames -> clip
+def _lm(x, y, z=0.0, vis=1.0):
+    return {"x": x, "y": y, "z": z, "visibility": vis, "presence": vis}
+
+
+def _make_landmarks(elbow=(0.30, 0.35), wrist=(0.20, 0.35)):
+    lm = [_lm(0.5, 0.5)] * 33
+    vals = {
+        "nose": (0.50, 0.20), "left_eye": (0.47, 0.18), "right_eye": (0.53, 0.18),
+        "left_shoulder": (0.40, 0.35), "right_shoulder": (0.60, 0.35),
+        "left_elbow": elbow, "right_elbow": (0.70, 0.35),
+        "left_wrist": wrist, "right_wrist": (0.80, 0.35),
+        "left_hip": (0.45, 0.60), "right_hip": (0.55, 0.60),
+        "left_knee": (0.45, 0.80), "right_knee": (0.55, 0.80),
+        "left_ankle": (0.45, 0.95), "right_ankle": (0.55, 0.95),
+        "left_heel": (0.45, 0.97), "right_heel": (0.55, 0.97),
+        "left_foot_index": (0.45, 0.99), "right_foot_index": (0.55, 0.99),
+    }
+    for name, (x, y) in vals.items():
+        lm[addon.POSE_LANDMARKS_22.index(name)] = _lm(x, y)
+    return lm
+
+
+lm1 = _make_landmarks()
+j1 = addon.landmarks_to_joints(lm1)
+check("f7 landmarks -> joints (metres)", j1["available"]
+      and j1["mean_confidence"] == 1.0 and abs(j1["joints"]["hips"][0]) < 1e-9
+      and j1["scale_m_per_px"] > 0,
+      "hips=%s scale=%s" % ([round(v, 3) for v in j1["joints"]["hips"]], j1["scale_m_per_px"]))
+check("f7 landmarks need 33", not addon.analyze_landmark_confidence(lm1[:10])["available"])
+lm2 = _make_landmarks(elbow=(0.35, 0.25), wrist=(0.30, 0.15))
+j2 = addon.landmarks_to_joints(lm2)
+frames = [{"time": 0.0, "joints": j1["joints"]}, {"time": 1 / 30, "joints": j2["joints"]}]
+mc = addon.joint_frames_to_clip(frames, addon.HUMAN_PROFILE, fps=30, name="MocapClip")
+check("f7 joint frames -> clip", "upperArm_L" in mc["clip"]["tracks"]
+      and len(mc["clip"]["tracks"]["hips"]["positions"]) == 2
+      and mc["travel_m"]["upperArm_L"] > 0.01
+      and mc["clip"]["mocap"] is True,
+      "tracks=%d travel upperArm_L=%.3fm" % (len(mc["clip"]["tracks"]), mc["travel_m"]["upperArm_L"]))
+check("f7 joint frames clip rotations finite",
+      all(math.isfinite(v) for tr in mc["clip"]["tracks"].values()
+          for r in tr["rotationsDeg"] for v in r))
+rec = addon.recover_missing_joints([
+    {"time": 0.0, "joints": {"wrist_L": [0.2, 1.0, 0]}, "confidences": {"wrist_L": 1.0}},
+    {"time": 0.1, "joints": {"wrist_L": None}, "confidences": {"wrist_L": 0.0}},
+    {"time": 0.2, "joints": {"wrist_L": [0.4, 1.0, 0]}, "confidences": {"wrist_L": 1.0}},
+])
+check("f7 recover missing joint interpolates", rec["recovered"] == 1
+      and abs(rec["frames"][1]["joints"]["wrist_L"][0] - 0.3) < 1e-9
+      and rec["frames"][1]["joints"]["wrist_L"][1:] == [1.0, 0],
+      "recovered=%d" % rec["recovered"])
+
+# FBX report (pure, mirrors web 61)
+fbx_rep = addon.export_fbx_report(addon.HUMAN_PROFILE, [GOOD_CLIP])
+check("f7 export_fbx_report no evidence -> available False",
+      fbx_rep["available"] is False and fbx_rep["intermediate"]["bones"] == 21)
+fbx_ok = addon.export_fbx_report(addon.HUMAN_PROFILE, [GOOD_CLIP],
+                                 {"fbx_bytes": 999, "magic_ok": True, "validated": True})
+check("f7 export_fbx_report with evidence -> available True", fbx_ok["available"] is True)
+
+# F.7b Blender-only functions must fail loudly without bpy
+expect_raises("f7b apply_multi_target_ik needs bpy", RuntimeError,
+              addon.apply_multi_target_ik, None, addon.HUMAN_PROFILE)
+expect_raises("f7b auto_place_pole_targets needs bpy", RuntimeError,
+              addon.auto_place_pole_targets, None, addon.HUMAN_PROFILE)
+expect_raises("f7b set_joint_limit_constraints needs bpy", RuntimeError,
+              addon.set_joint_limit_constraints, None, "lowerArm_L", "elbow")
+expect_raises("f7b apply_spine_ik needs bpy", RuntimeError,
+              addon.apply_spine_ik, None, ["hips", "spine", "chest"])
+expect_raises("f7b apply_spline_ik needs bpy", RuntimeError,
+              addon.apply_spline_ik, None, ["tail_1", "tail_2"], None)
+expect_raises("f7b apply_tail_ik needs bpy", RuntimeError,
+              addon.apply_tail_ik, None, ["tail_1", "tail_2", "tail_3"])
+expect_raises("f7b apply_ground_contact needs bpy", RuntimeError,
+              addon.apply_ground_contact, None, "foot_L", 0.0)
+expect_raises("f7b create_action_from_text_prompt needs bpy", RuntimeError,
+              addon.create_action_from_text_prompt, None, "múa")
+expect_raises("f7b create_action_from_mocap_joints needs bpy", RuntimeError,
+              addon.create_action_from_mocap_joints, None, [])
 
 print("%d passed, %d failed" % (PASSED, FAILED))
 sys.exit(1 if FAILED else 0)
