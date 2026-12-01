@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#111319">
+  <title>RIGA 2.0 — IK/FK Rig &amp; Procedural Animation Studio</title>
+  <link rel="stylesheet" href="riga2.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand-lockup">
+      <div class="brand-mark"><span></span><span></span><span></span></div>
+      <div><div class="brand-name">RIGA <span>2.0</span></div><div class="brand-sub">IK / FK · PROCEDURAL ANIMATION</div></div>
+    </div>
+    <div class="project-title"><span class="live-dot"></span><span id="projectName">RIGA 2.0 Studio</span><span class="save-state">PROCEDURAL · NO MOCAP</span></div>
+    <nav class="top-actions" aria-label="Studio actions">
+      <button class="top-btn" id="loadDemoBtn" title="Load demo rig">✦ <span>Demo rig</span></button>
+      <button class="top-btn primary" id="exportTopBtn" title="Export GLB">⇩ <span>Export GLB</span></button>
+      <button class="icon-btn" id="helpBtn" title="Help">?</button>
+    </nav>
+  </header>
+
+  <div class="modebar">
+    <div class="mode-tabs" role="tablist">
+      <button class="mode-tab active" data-mode="rig">01 <span>RIGGING</span></button>
+      <button class="mode-tab" data-mode="animation">02 <span>ANIMATION</span></button>
+      <button class="mode-tab" data-mode="retarget">03 <span>RETARGET</span></button>
+      <button class="mode-tab" data-mode="blender">04 <span>BLENDER ADDON</span></button>
+    </div>
+    <div class="modebar-right"><span class="status-chip"><i class="status-led"></i><span id="engineStatus">ENGINE: ĐANG KHỞI ĐỘNG…</span></span><span class="version-tag">RIGA 2.0.0 · THREE R187</span></div>
+  </div>
+
+  <main class="studio-layout">
+    <aside class="left-panel panel">
+      <div class="panel-head"><div><span class="eyebrow">BODY PLAN</span><h2>Character Plan</h2></div></div>
+      <div id="planPanelContent" class="panel-mount">
+        <section class="panel-section">
+          <div class="section-title"><span>BODY PLAN</span></div>
+          <label class="field-row"><span>Plan</span>
+            <select id="planSelect">
+              <option value="human">Human — 1.8 m</option>
+              <option value="monster">Monster — 2.4 m</option>
+              <option value="quadruped">Quadruped</option>
+              <option value="chibi">Chibi (nonhuman)</option>
+              <option value="reptile">Reptile (nonhuman)</option>
+              <option value="spider">Spider (nonhuman)</option>
+            </select>
+          </label>
+          <div class="detail-grid" id="planMeta">
+            <span>Kind</span><strong id="planKind">—</strong>
+            <span>Height</span><strong id="planHeight">—</strong>
+            <span>Bones</span><strong id="planBones">—</strong>
+            <span>IK chains</span><strong id="planChains">—</strong>
+          </div>
+        </section>
+        <section class="panel-section">
+          <div class="section-title"><span>CLIPS — PROCEDURAL</span><span class="count-badge" id="clipCountBadge">0</span></div>
+          <div id="clipListWrap"><ul class="clip-list" id="clipList"><li class="empty-tree">Chưa có plan / module clip.</li></ul></div>
+          <div class="note-card">Mọi clip đều là <b>procedural</b> (tự sinh bằng code) — KHÔNG phải mocap. Clip Idle/Walk/Run lặp được; Attack/Jump/Hurt/Death chạy 1 lần.</div>
+        </section>
+      </div>
+      <section class="panel-section module-section">
+        <div class="section-title"><span>MODULES</span><span class="count-badge" id="moduleCountBadge">—</span></div>
+        <div id="moduleStatus" class="module-status"><div class="empty-tree">Đang nạp module…</div></div>
+      </section>
+      <div class="left-footer"><span class="led green"></span> RIGA 2.0 · demo rigid-segment — chưa có skin weight thật</div>
+    </aside>
+
+    <section class="center-workspace">
+      <div class="viewport-toolbar">
+        <div class="tool-group">
+          <button class="tool-btn active" id="frontView">FRONT</button>
+          <button class="tool-btn" id="sideView">SIDE</button>
+          <button class="tool-btn" id="resetView">HOME</button>
+        </div>
+        <div class="toolbar-separator"></div>
+        <div class="tool-group compact">
+          <button class="tool-btn active" id="skeletonToggle" title="Show skeleton">♧ <span>Skeleton</span></button>
+          <button class="tool-btn active" id="gridToggle" title="Show floor grid">▦ <span>Grid</span></button>
+        </div>
+        <div class="toolbar-spacer"></div>
+        <span class="view-label" id="modelViewLabel">NO MODEL</span>
+      </div>
+
+      <div class="viewport-stage" id="viewportStage">
+        <div id="viewport" class="viewport-canvas" aria-label="3D character viewport"></div>
+        <div class="viewport-top-left"><span class="view-label">PERSPECTIVE</span><span class="view-dot"></span><span id="viewportPlanLabel">NO PLAN</span></div>
+        <div class="axis-widget"><div class="axis-y">Y</div><div class="axis-x">X</div><div class="axis-z">Z</div><div class="axis-center"></div></div>
+        <div class="viewport-bottom-left"><span class="key-hint">DRAG</span> Orbit <span class="key-hint">WHEEL</span> Zoom</div>
+        <div class="viewport-bottom-right"><span id="viewportStats">0 bones · 0 clips</span></div>
+        <div class="viewport-empty" id="viewportEmpty">
+          <div class="empty-art"><div class="orbit-ring ring-one"></div><div class="orbit-ring ring-two"></div><div class="empty-person">♙</div></div>
+          <div class="empty-title">RIGA 2.0 workspace</div><p id="viewportEmptyText">Đang nạp Three.js và module demo rig…</p>
+          <div class="empty-actions"><button class="primary-btn" id="emptyLoadDemoBtn">✦ Load demo rig</button></div>
+          <div class="empty-footnote">THREE R187 · IK/FK · PROCEDURAL CLIPS · BLENDER 5.1 ADDON</div>
+        </div>
+        <div class="loading-overlay hidden" id="loadingOverlay"><div class="spinner"></div><strong id="loadingTitle">Loading…</strong><small id="loadingText">—</small></div>
+      </div>
+
+      <div class="viewport-info-bar">
+        <div class="info-left"><span class="info-label">ACTIVE CLIP</span><strong id="activeClipLabel">—</strong><span class="info-sep"></span><span class="info-label">MODE</span><strong id="activeModeLabel">IK</strong></div>
+        <div class="info-right"><span id="fpsLabel">FPS --</span></div>
+      </div>
+
+      <section class="timeline-panel panel">
+        <div class="timeline-header">
+          <div class="timeline-title"><div class="timeline-icon">◫</div><div><h3>Animation Timeline</h3><small>PROCEDURAL CLIP PREVIEW · 30 FPS</small></div></div>
+          <div class="timeline-header-actions"><label class="loop-control"><input type="checkbox" id="loopToggle" checked><span></span> Loop</label></div>
+        </div>
+        <div class="playback-bar">
+          <div class="transport">
+            <button class="transport-btn" id="toStartBtn" title="Go to start">|◀</button>
+            <button class="transport-btn play" id="playBtn" title="Play / pause">▶</button>
+            <button class="transport-btn" id="stopBtn" title="Stop">■</button>
+          </div>
+          <div class="time-display"><span id="currentTime">00:00</span><span class="time-divider">/</span><span id="durationTime">00:00</span></div>
+          <input type="range" id="timeScrubber" min="0" max="1" step="0.001" value="0" aria-label="Timeline time">
+          <label class="speed-control">Speed <select id="speedSelect"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+        </div>
+      </section>
+    </section>
+
+    <aside class="right-panel panel">
+      <div class="panel-head inspector-head"><div><span class="eyebrow">RIG CONTROLS</span><h2>IK / FK</h2></div></div>
+      <div id="ikfkPanelContent" class="panel-mount">
+        <div class="inspector-content">
+          <div class="property-group">
+            <div class="property-title">IK / FK BLEND <span id="blendValueLabel">1.00 = IK</span></div>
+            <input type="range" id="ikFkBlend" min="0" max="1" step="0.01" value="1" aria-label="IK FK blend">
+            <div class="slider-ends"><span>0 = FK</span><span>1 = IK</span></div>
+          </div>
+          <div class="property-group">
+            <div class="property-title">MODE</div>
+            <div class="segmented" id="modeSegmented">
+              <button data-mode="IK" class="active">IK</button>
+              <button data-mode="FK">FK</button>
+            </div>
+          </div>
+          <div class="property-group">
+            <div class="property-title">SNAP (KHÔNG LỆCH TƯ THẾ)</div>
+            <button class="wide-sub-action" id="snapIkToFkBtn">⇄ IK → FK snap</button>
+            <button class="wide-sub-action" id="snapFkToIkBtn">⇄ FK → IK snap</button>
+            <div class="snap-result" id="snapResult">Chưa snap. Cần module 10 (ik-fk).</div>
+          </div>
+          <div class="note-card">Blend 0 = FK thuần (xương giữ pose tay), 1 = IK thuần (tay/chân đi theo target). Snap dùng module 10, báo maxDeviationDeg — lệch &gt; 2° là FAIL.</div>
+        </div>
+      </div>
+      <div class="inspector-content">
+        <div class="property-group">
+          <div class="property-title">AUTO-RIG (MEASURE + PLACE)</div>
+          <button class="wide-action" id="autoRigBtn">⚙ Auto-Rig demo rig</button>
+          <div class="snap-result" id="autoRigResult">Đo landmark từ bounding box của demo rig (module 07 + 08). Không đo mesh thật.</div>
+        </div>
+        <div class="property-group">
+          <div class="property-title">VALIDATE — ĐO KHỚP / TRAVEL</div>
+          <button class="wide-action" id="validateBtn">✓ Validate clip đang chạy</button>
+          <div class="metric-grid">
+            <div class="metric-card"><small>WRIST TRAVEL</small><strong id="metricWrist">—</strong></div>
+            <div class="metric-card"><small>FOOT TRAVEL</small><strong id="metricFoot">—</strong></div>
+            <div class="metric-card"><small>FLAGS</small><strong id="metricFlags">—</strong></div>
+            <div class="metric-card"><small>RESULT</small><strong id="metricResult">—</strong></div>
+          </div>
+          <div id="validationList" class="validation-list"><div class="validation-row"><span class="validation-dot neutral"></span> Chưa validate.</div></div>
+          <div class="note-card">Limb-dead = cổ tay / bàn chân gần như đứng yên trên clip phải cử động tay/chân → FAIL (module 20).</div>
+        </div>
+        <div class="property-group">
+          <div class="property-title">BLENDER ADDON</div>
+          <div class="note-card">Mở <b>js/riga2/25-blender-addon.py</b> trong Blender 5.1 (Text Editor → Run Script) hoặc cài làm addon: panel “RIGA 2.0” → Build Rig. Tạo armature + IK + pole target + custom property IK_FK + Idle procedural. Xem README_RIGA2.md.</div>
+        </div>
+      </div>
+      <div class="right-panel-footer"><div class="footer-stats"><span>ENGINE</span><strong id="engineLabel">—</strong></div><div class="footer-stats"><span>RENDERER</span><strong>WEBGL</strong></div></div>
+    </aside>
+  </main>
+
+  <footer class="statusbar"><div><span class="led green"></span><span id="statusMessage">Ready.</span></div><div class="statusbar-right"><span id="selectionStatus">RIGA 2.0.0</span><span class="status-separator">|</span><span>PROCEDURAL</span><span class="status-separator">|</span><span>LOCAL SESSION</span></div></footer>
+</div>
+
+<div class="toast-stack" id="toastStack" aria-live="polite"></div>
+<div class="modal-backdrop hidden" id="helpModal"><div class="modal-card"><div class="modal-head"><div><span class="eyebrow">QUICK START</span><h2>RIGA 2.0 — Help</h2></div><button class="mini-icon" id="closeHelp">✕</button></div><div class="help-content">
+<h3>1. Chọn body plan</h3><p>Chọn Human / Monster / Quadruped / Chibi / Spider ở panel trái. Demo rig là <b>rigid-segment</b> (xương + đoạn cứng), không phải mesh có skin weight thật.</p>
+<h3>2. IK / FK</h3><p>Kéo slider blend: 0 = FK, 1 = IK. Nút snap IK↔FK giữ nguyên tư thế (báo maxDeviationDeg, lệch &gt; 2° là FAIL).</p>
+<h3>3. Clip procedural</h3><p>Bấm một clip trong danh sách rồi Play. Clip tự sinh bằng code — không phải mocap. Idle/Walk/Run lặp; Attack/Jump/Hurt/Death chạy 1 lần.</p>
+<h3>4. Auto-Rig &amp; Validate</h3><p>Auto-Rig đo landmark từ bounding box của demo rig rồi đặt xương (module 07 + 08). Validate đo travel cổ tay/bàn chân và flag khớp vượt hinge (module 20).</p>
+<h3>5. Blender</h3><p>Addon <b>25-blender-addon.py</b> chạy trong Blender 5.1, tạo armature + IK + pole target + IK_FK + Idle procedural từ profile human/monster nhúng sẵn.</p>
+<div class="warning-note">Module nào chưa được giao sẽ hiện rõ trong mục MODULES ở panel trái (THIẾU / LỖI) và nút liên quan sẽ báo toast thay vì crash trắng trang.</div>
+</div></div></div>
+
+<script type="module">
+/* RIGA 2.0 shell — riga2.html inline bootstrap.
+ * Lam gi: nap Three.js (importmap pinned 0.187.0) + cac module js/riga2/
+ * bang import dong co try/catch; module nao thieu/loi thi ghi ro vao muc
+ * MODULES + toast, trang KHONG crash trang. Dung that: viewport grid,
+ * demo rig (24), clip procedural (13-17) qua 21, IK/FK snap (10),
+ * Auto-Rig (07+08), Validate (20), panel UI (22, 23).
+ * Gioi han: demo rig la rigid-segment (khong skin weight that); clip chi
+ * phat duoc khi module clip + module 21 da co; chua kiem dien thoai that.
+ */
+const $ = (id) => document.getElementById(id);
+// Ghi text an toàn: nội dung tĩnh trong #planPanelContent / #ikfkPanelContent
+// bị thay bằng panel module 22/23 khi mount, nên element có thể không còn
+// tồn tại — ghi trực tiếp .textContent sẽ throw và chết boot.
+function setText(id, value) { const el = document.getElementById(id); if (el) el.textContent = value; }
+const toastStack = $('toastStack');
+function toast(msg, kind = '') {
+  const t = document.createElement('div');
+  t.className = `toast ${kind}`.trim();
+  t.textContent = msg;
+  toastStack.appendChild(t);
+  setTimeout(() => t.remove(), 5000);
+}
+function setStatus(msg) { $('statusMessage').textContent = msg; }
+
+const state = {
+  planId: 'human', clipName: null, playing: false, loop: true, speed: 1,
+  ikFkBlend: 1, mode: 'IK', time: 0, duration: 0,
+};
+const mods = {};          // name -> module namespace (chi khi import OK)
+const modStatus = [];     // {name, status: 'OK'|'THIẾU'|'LỖI', detail}
+const clipBuilders = {};  // clip name -> buildXxxClip(profile, opts)
+
+async function tryImport(name, path) {
+  try {
+    const m = await import(path);
+    mods[name] = m;
+    modStatus.push({ name, status: 'OK', detail: '' });
+    return m;
+  } catch (err) {
+    const msg = String(err && err.message ? err.message : err);
+    const missing = /Failed to fetch|404|not found|ERR_MODULE_NOT_FOUND|Cannot find/i.test(msg);
+    modStatus.push({ name, status: missing ? 'THIẾU' : 'LỖI', detail: msg.slice(0, 120) });
+    return null;
+  }
+}
+
+async function tryImportAny(name, paths) {
+  // Thu lan luot cac ten file ung vien; chi ghi 1 dong trang thai.
+  let lastErr = null;
+  for (const path of paths) {
+    try {
+      const m = await import(path);
+      mods[name] = m;
+      modStatus.push({ name, status: 'OK', detail: '' });
+      return m;
+    } catch (err) { lastErr = err; }
+  }
+  const msg = String(lastErr && lastErr.message ? lastErr.message : lastErr);
+  const missing = /Failed to fetch|404|not found|ERR_MODULE_NOT_FOUND|Cannot find/i.test(msg);
+  modStatus.push({ name, status: missing ? 'THIẾU' : 'LỖI', detail: msg.slice(0, 120) });
+  return null;
+}
+
+function renderModuleStatus() {
+  const box = $('moduleStatus');
+  const ok = modStatus.filter((m) => m.status === 'OK').length;
+  $('moduleCountBadge').textContent = `${ok}/${modStatus.length} OK`;
+  box.innerHTML = '';
+  for (const m of modStatus) {
+    const row = document.createElement('div');
+    row.className = 'module-row';
+    const dot = document.createElement('span');
+    dot.className = `validation-dot ${m.status === 'OK' ? '' : m.status === 'THIẾU' ? 'warning' : 'bad'}`;
+    const label = document.createElement('span');
+    label.textContent = `${m.name} — ${m.status}`;
+    row.appendChild(dot); row.appendChild(label);
+    if (m.detail) row.title = m.detail;
+    box.appendChild(row);
+  }
+}
+
+/* ---- Fallback data khi module 24/03-06 chua co (chi de UI khong chet) ---- */
+const FALLBACK_PLANS = [
+  { id: 'human', label: 'Human', kind: 'human', heightM: 1.8, boneCount: 21,
+    clips: ['Idle', 'Walk', 'Run', 'Attack', 'Jump', 'Hurt', 'Death'] },
+  { id: 'monster', label: 'Monster', kind: 'monster', heightM: 2.4, boneCount: 27,
+    clips: ['Idle', 'Walk', 'Run', 'Attack', 'Jump', 'Hurt', 'Death'] },
+];
+const ALL_CLIPS = ['Idle', 'Walk', 'Run', 'Attack', 'Jump', 'Hurt', 'Death'];
+
+function currentPlan() {
+  const list = mods.demo?.DEMO_PROFILES || FALLBACK_PLANS;
+  return list.find((p) => p.id === state.planId) || list[0];
+}
+function profileForPlan(planId) {
+  // Profile that tu module 03-06 neu co; neu khong, profile toi thieu du
+  // cho clip builder (bones + hinge + ikChains theo CONTRACT).
+  const byId = { human: mods.pHuman, monster: mods.pMonster,
+    quadruped: mods.pQuad, chibi: mods.pNonhuman, spider: mods.pNonhuman };
+  const m = byId[planId];
+  if (m?.PROFILE) return m.PROFILE;
+  if (m?.getProfile) { try { return m.getProfile(); } catch { /* fallthrough */ } }
+  if (m?.NONHUMAN_PROFILES?.[planId]) return m.NONHUMAN_PROFILES[planId];
+  const demo = mods.demo?.buildDemoRigData?.(planId);
+  const bones = (demo?.bones || []).map((b) => ({
+    name: b.name, parent: b.parent ?? null, pos: b.pos || [0, 0, 0],
+    rollDeg: 0, hingeAxis: null, minDeg: -120, maxDeg: 120, lengthM: 0.3,
+    side: b.name.endsWith('_L') ? 'L' : b.name.endsWith('_R') ? 'R' : 'C',
+  }));
+  return {
+    id: planId, kind: demo?.kind || 'human', label: demo?.label || planId,
+    heightM: demo?.heightM || 1.8, legCount: 2, armCount: 2, bones,
+    hinge: { elbow: { axis: 'z', minDeg: 0, maxDeg: 145 },
+      knee: { axis: 'x', minDeg: 0, maxDeg: 135 },
+      wrist: { axis: 'x', minDeg: -70, maxDeg: 70 },
+      ankle: { axis: 'x', minDeg: -45, maxDeg: 45 } },
+    proportions: { headRatio: 0.13, armRatio: 0.44, legRatio: 0.53, torsoRatio: 0.30 },
+    ikChains: {},
+    clips: demo?.clips || ALL_CLIPS,
+  };
+}
+
+/* ---- Three.js viewport ---- */
+let THREE = null, renderer = null, scene = null, camera = null, controls = null;
+let mixer = null, rigGroup = null, clock = null, threeClip = null, plainClip = null;
+let rafId = 0, lastFpsT = 0, frames = 0;
+
+function setEngineStatus(msg) { $('engineStatus').textContent = msg; }
+
+async function initViewport() {
+  try {
+    THREE = await import('three');
+    modStatus.push({ name: 'three@0.187.0', status: 'OK', detail: '' });
+  } catch (err) {
+    modStatus.push({ name: 'three@0.187.0', status: 'LỖI', detail: String(err?.message || err).slice(0, 120) });
+    $('viewportEmptyText').textContent = 'Không nạp được Three.js (cần mạng để lấy CDN jsdelivr). Kiểm tra mạng rồi tải lại trang.';
+    setEngineStatus('ENGINE: THREE FAILED');
+    renderModuleStatus();
+    return false;
+  }
+  const container = $('viewport');
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  container.appendChild(renderer.domElement);
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x101319);
+  camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+  camera.position.set(2.6, 1.9, 3.4);
+  scene.add(new THREE.HemisphereLight(0xdde4ff, 0x20242e, 1.1));
+  const dir = new THREE.DirectionalLight(0xffffff, 1.4);
+  dir.position.set(3, 5, 2);
+  scene.add(dir);
+  const grid = new THREE.GridHelper(6, 24, 0x3a4152, 0x232833);
+  grid.name = 'riga-grid';
+  scene.add(grid);
+  const axes = new THREE.AxesHelper(0.6);
+  axes.position.set(-2.6, 0.01, -2.6);
+  scene.add(axes);
+  try {
+    const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 1.0, 0);
+    controls.update();
+  } catch { controls = null; }
+  clock = new THREE.Clock();
+  const resize = () => {
+    const w = container.clientWidth || 1, h = container.clientHeight || 1;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  new ResizeObserver(resize).observe(container);
+  resize();
+  const loop = () => {
+    rafId = requestAnimationFrame(loop);
+    const dt = Math.min(clock.getDelta(), 0.1);
+    if (mixer && state.playing) {
+      mixer.update(dt * state.speed);
+      state.time = mixer.time % (state.duration || 1);
+      updateTransport();
+    }
+    controls?.update();
+    renderer.render(scene, camera);
+    frames++;
+    const now = performance.now();
+    if (now - lastFpsT >= 1000) {
+      $('fpsLabel').textContent = `FPS ${Math.round(frames * 1000 / (now - lastFpsT))}`;
+      frames = 0; lastFpsT = now;
+    }
+  };
+  lastFpsT = performance.now();
+  loop();
+  setEngineStatus('ENGINE: THREE R187 READY');
+  $('engineLabel').textContent = 'THREE R187';
+  return true;
+}
+
+function loadDemoRig() {
+  if (!THREE) { toast('Chưa nạp được Three.js — không vẽ được demo rig.', 'error'); return; }
+  if (!mods.demo) {
+    $('viewportEmptyText').textContent = 'Module 24 (demo-rigs) chưa có — không vẽ được demo rig. Shell vẫn chạy, xem mục MODULES.';
+    toast('Module 24 (demo-rigs) chưa có — chưa vẽ được demo rig.', 'warn');
+    return;
+  }
+  if (rigGroup) { scene.remove(rigGroup); rigGroup = null; }
+  stopPlayback();
+  const group = mods.demo.buildDemoRig(THREE, state.planId);
+  if (!group) { toast(`Không có demo rig cho plan "${state.planId}".`, 'error'); return; }
+  rigGroup = group;
+  scene.add(rigGroup);
+  const data = mods.demo.buildDemoRigData(state.planId);
+  $('viewportEmpty').classList.add('hidden');
+  setText('viewportPlanLabel', `${data.label.toUpperCase()} · DEMO RIG`);
+  setText('modelViewLabel', data.label);
+  setText('viewportStats', `${data.bones.length} bones · ${data.clips.length} clips`);
+  setText('planKind', data.kind);
+  setText('planHeight', `${data.heightM} m`);
+  setText('planBones', data.bones.length);
+  setText('planChains', Object.keys(profileForPlan(state.planId).ikChains || {}).length || '—');
+  setStatus(`Đã nạp demo rig ${data.label} (${data.bones.length} bones).`);
+}
+
+/* ---- Clip list + playback ---- */
+function refreshClipList() {
+  const plan = currentPlan();
+  const clips = plan.clips || ALL_CLIPS;
+  setText('clipCountBadge', clips.length);
+  // #clipListWrap nằm trong #planPanelContent nên bị panel module 23 thay
+  // thế khi mount — rơi về chính mount đó để clip list vẫn hiển thị được.
+  const wrap = $('clipListWrap') || $('planPanelContent');
+  if (!wrap) return;
+  // List tĩnh của shell (class clip-item, id clipList) — khớp CSS và
+  // markActiveClip. Không dùng buildClipList của module 23 ở đây vì nó trả
+  // class riga-* (không có id clipList), active sẽ không hiện.
+  const ul = $('clipList') || document.createElement('ul');
+  ul.className = 'clip-list'; ul.id = 'clipList'; ul.innerHTML = '';
+  for (const name of clips) {
+    const li = document.createElement('li');
+    li.className = 'clip-item' + (name === state.clipName ? ' active' : '');
+    const hasBuilder = Boolean(clipBuilders[name]);
+    li.innerHTML = `<span class="clip-play">▶</span><span class="clip-meta"><strong>${name}</strong>` +
+      `<small>${hasBuilder ? 'procedural · sẵn sàng' : 'procedural · chưa có module clip'}</small></span>` +
+      `<span class="clip-duration">${name === 'Idle' || name === 'Walk' || name === 'Run' ? 'loop' : '1 lần'}</span>`;
+    li.addEventListener('click', () => selectClip(name));
+    ul.appendChild(li);
+  }
+  if (!ul.parentNode) { wrap.innerHTML = ''; wrap.appendChild(ul); }
+  markActiveClip();
+}
+function markActiveClip() {
+  document.querySelectorAll('#clipList .clip-item').forEach((li) => {
+    li.classList.toggle('active', li.textContent.includes(state.clipName || '\0'));
+  });
+}
+
+function selectClip(name) {
+  state.clipName = name;
+  $('activeClipLabel').textContent = name;
+  markActiveClip();
+  const builder = clipBuilders[name];
+  if (!builder) {
+    toast(`Clip "${name}" chưa có module builder (13–17 chưa giao đủ) — chưa phát được.`, 'warn');
+    setStatus(`Clip ${name}: chưa có module builder.`);
+    return;
+  }
+  if (!mods.exportGlb?.plainClipToThreeClip || !THREE) {
+    toast('Cần module 21 (export-glb) + Three.js để phát clip.', 'warn');
+    return;
+  }
+  try {
+    plainClip = builder(profileForPlan(state.planId), { fps: 30 });
+    threeClip = mods.exportGlb.plainClipToThreeClip(THREE, plainClip);
+    state.duration = threeClip.duration;
+    if (mixer) mixer.stopAllAction();
+    mixer = rigGroup ? new THREE.AnimationMixer(rigGroup) : null;
+    if (!mixer) { toast('Chưa có demo rig — nạp demo rig trước rồi phát clip.', 'warn'); return; }
+    const action = mixer.clipAction(threeClip);
+    action.setLoop(state.loop || ['Idle', 'Walk', 'Run'].includes(name)
+      ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+    action.clampWhenFinished = true;
+    action.play();
+    state.playing = true; state.time = 0;
+    $('playBtn').textContent = '⏸';
+    $('durationTime').textContent = fmtTime(state.duration);
+    $('viewportStats').textContent =
+      `${rigGroup.userData.boneCount || '?'} bones · ${name} procedural`;
+    setStatus(`Đang phát clip procedural "${name}" (${state.duration.toFixed(2)}s).`);
+    updateValidationPanel();
+  } catch (err) {
+    toast(`Không build được clip "${name}": ${err.message}`, 'error');
+  }
+}
+function fmtTime(s) {
+  const m = Math.floor(s / 60), ss = Math.floor(s % 60);
+  return `${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+}
+function updateTransport() {
+  if (!state.duration) return;
+  $('currentTime').textContent = fmtTime(state.time);
+  $('timeScrubber').value = String(state.time / state.duration);
+}
+function stopPlayback() {
+  state.playing = false;
+  $('playBtn').textContent = '▶';
+  if (mixer) mixer.stopAllAction();
+  state.time = 0;
+  $('currentTime').textContent = '00:00';
+  $('timeScrubber').value = '0';
+}
+
+/* ---- IK/FK ---- */
+function setBlend(v) {
+  state.ikFkBlend = Math.max(0, Math.min(1, v));
+  state.mode = state.ikFkBlend >= 0.5 ? 'IK' : 'FK';
+  const slider = $('ikFkBlend');
+  if (slider) slider.value = String(state.ikFkBlend);
+  setText('blendValueLabel', `${state.ikFkBlend.toFixed(2)} = ${state.mode}`);
+  setText('activeModeLabel', state.mode);
+  document.querySelectorAll('#modeSegmented button').forEach((b) =>
+    b.classList.toggle('active', b.dataset.mode === state.mode));
+}
+function switchMode(mode) { setBlend(mode === 'IK' ? 1 : 0); setStatus(`Mode: ${mode} (blend ${state.ikFkBlend}).`); }
+function snapIkToFk() {
+  if (!mods.ikfk?.ikToFk) { toast('Module 10 (ik-fk) chưa có — không snap được.', 'warn'); return; }
+  try {
+    const profile = profileForPlan(state.planId);
+    const chain = profile.ikChains?.arm_L;
+    if (!chain) { toast('Plan này không có ikChains arm_L.', 'warn'); return; }
+    const eff = (mods.demo?.buildDemoRigData?.(state.planId)?.bones || [])
+      .find((b) => b.name === (chain.effector || 'hand_L'));
+    const targetPos = eff?.pos || [-0.6, 1.3, 0.2];
+    const res = mods.ikfk.ikToFk({ root: chain.root, mid: chain.mid, end: chain.end,
+      effector: chain.effector, pole: chain.pole, lengths: [0.3, 0.28],
+      rootPos: [0, 1.45, 0] }, targetPos, chain.pole, [0.3, 0.28]);
+    setText('snapResult',
+      `IK → FK snap xong: maxDeviationDeg = ${res.maxDeviationDeg.toFixed(3)}° ` +
+      `(${res.maxDeviationDeg <= 2 ? 'PASS ≤ 2°' : 'FAIL > 2°'}).`);
+    setStatus(`Snap IK→FK: lệch ${res.maxDeviationDeg.toFixed(2)}°.`);
+  } catch (err) { toast(`Snap IK→FK lỗi: ${err.message}`, 'error'); }
+}
+function snapFkToIk() {
+  if (!mods.ikfk?.fkToIk) { toast('Module 10 (ik-fk) chưa có — không snap được.', 'warn'); return; }
+  try {
+    const profile = profileForPlan(state.planId);
+    const chain = profile.ikChains?.arm_L;
+    if (!chain) { toast('Plan này không có ikChains arm_L.', 'warn'); return; }
+    const pose = {
+      [chain.root]: { rotDeg: [0, 0, 0], pos: [0, 1.45, 0] },
+      [chain.mid]: { rotDeg: [0, 0, 0], pos: [-0.52, 1.45, 0] },
+    };
+    const res = mods.ikfk.fkToIk(pose, { root: chain.root, mid: chain.mid,
+      end: chain.end, effector: chain.effector, pole: chain.pole, lengths: [0.3, 0.28] });
+    setText('snapResult',
+      `FK → IK snap xong: maxDeviationDeg = ${res.maxDeviationDeg.toFixed(3)}° ` +
+      `(${res.maxDeviationDeg <= 2 ? 'PASS ≤ 2°' : 'FAIL > 2°'}).`);
+    setStatus(`Snap FK→IK: lệch ${res.maxDeviationDeg.toFixed(2)}°.`);
+  } catch (err) { toast(`Snap FK→IK lỗi: ${err.message}`, 'error'); }
+}
+
+/* ---- Auto-Rig + Validate ---- */
+function autoRig() {
+  if (!mods.measure?.measureLandmarks || !mods.autorig?.autoRig) {
+    toast('Cần module 07 (measure) + 08 (autorig-place) — chưa đủ.', 'warn');
+    $('autoRigResult').textContent = 'Module 07/08 chưa có — chưa Auto-Rig được.';
+    return;
+  }
+  if (!rigGroup) { toast('Nạp demo rig trước rồi Auto-Rig.', 'warn'); return; }
+  try {
+    const box = new THREE.Box3().setFromObject(rigGroup);
+    const bones = mods.demo?.buildDemoRigData?.(state.planId)?.bones || [];
+    const byName = Object.fromEntries(bones.map((b) => [b.name, b.pos || [0, 0, 0]]));
+    const part = (names) => {
+      const pts = names.map((n) => byName[n]).filter(Boolean);
+      if (!pts.length) return null;
+      const min = [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.min(...pts.map((p) => p[2]))];
+      const max = [Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[2]))];
+      return { min, max };
+    };
+    const bounds = {
+      min: box.min.toArray(), max: box.max.toArray(),
+      parts: {
+        head: part(['head']), torso: part(['spine', 'chest']),
+        arm_L: part(['shoulder_L', 'upperArm_L', 'lowerArm_L', 'hand_L']),
+        leg_L: part(['upperLeg_L', 'lowerLeg_L', 'foot_L']),
+      },
+    };
+    const res = mods.autorig.autoRig(profileForPlan(state.planId), bounds);
+    $('autoRigResult').textContent =
+      `Auto-Rig xong: ${res.bones.length} xương đã đặt, scale ${res.scale.toFixed(3)}, ` +
+      `${res.warnings.length} cảnh báo` +
+      (res.warnings.length ? ` — ${res.warnings[0]}` : '.');
+    setStatus(`Auto-Rig xong: ${res.bones.length} xương, scale ${res.scale.toFixed(3)}.`);
+  } catch (err) { toast(`Auto-Rig lỗi: ${err.message}`, 'error'); }
+}
+function updateValidationPanel() {
+  const list = $('validationList');
+  if (!list) return;
+  if (!mods.validate?.validateClip || !plainClip) {
+    list.innerHTML = '<div class="validation-row"><span class="validation-dot neutral"></span> Cần module 20 + một clip đang chạy.</div>';
+    return;
+  }
+  try {
+    const res = mods.validate.validateClip(plainClip, profileForPlan(state.planId));
+    setText('metricWrist', `${(res.wristTravelM ?? 0).toFixed(3)} m`);
+    setText('metricFoot', `${(res.footTravelM ?? 0).toFixed(3)} m`);
+    setText('metricFlags', String(res.flags?.length ?? 0));
+    setText('metricResult', res.ok ? 'PASS' : 'FAIL');
+    const resEl = $('metricResult');
+    if (resEl) resEl.style.color = res.ok ? 'var(--green)' : 'var(--red)';
+    list.innerHTML = '';
+    if (!res.flags?.length) {
+      list.innerHTML = '<div class="validation-row"><span class="validation-dot"></span> Không có flag — clip đạt.</div>';
+    } else {
+      for (const f of res.flags.slice(0, 8)) {
+        const row = document.createElement('div');
+        row.className = 'validation-row';
+        row.innerHTML = `<span class="validation-dot warning"></span> ${f.bone} · frame ${f.frame} · ${f.kind} · ${typeof f.value === 'number' ? f.value.toFixed(1) : f.value} (giới hạn ${f.limit})`;
+        list.appendChild(row);
+      }
+    }
+    setStatus(`Validate "${plainClip.name}": ${res.ok ? 'PASS' : 'FAIL'} — ${res.flags?.length ?? 0} flag.`);
+  } catch (err) { toast(`Validate lỗi: ${err.message}`, 'error'); }
+}
+
+/* ---- Export GLB ---- */
+async function exportGlb() {
+  if (!mods.exportGlb?.exportGlb || !THREE) { toast('Cần module 21 (export-glb) + Three.js.', 'warn'); return; }
+  if (!rigGroup) { toast('Chưa có demo rig để xuất.', 'warn'); return; }
+  try {
+    const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
+    const clips = threeClip ? [threeClip] : [];
+    const buffer = await mods.exportGlb.exportGlb(THREE, GLTFExporter, rigGroup, clips);
+    const blob = new Blob([buffer], { type: 'model/gltf-binary' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `riga2-${state.planId}-${state.clipName || 'norclip'}.glb`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    setStatus(`Đã xuất GLB (${(buffer.byteLength / 1024).toFixed(1)} KB).`);
+  } catch (err) { toast(`Xuất GLB lỗi: ${err.message}`, 'error'); }
+}
+
+/* ---- Boot ---- */
+async function boot() {
+  const ok3d = await initViewport();
+  // Profile modules (03-06) — khong bat buoc, co fallback.
+  await tryImport('pHuman', './js/riga2/03-profiles-human.js');
+  await tryImport('pQuad', './js/riga2/04-profiles-quadruped.js');
+  await tryImport('pMonster', './js/riga2/05-profiles-monster.js');
+  await tryImport('pNonhuman', './js/riga2/06-profiles-nonhuman.js');
+  await tryImport('measure', './js/riga2/07-measure-landmarks.js');
+  await tryImport('autorig', './js/riga2/08-autorig-place.js');
+  await tryImport('ikfk', './js/riga2/10-ikfk-blend.js');
+  await tryImport('controls', './js/riga2/12-controls.js');
+  await tryImport('validate', './js/riga2/20-validate-deform.js');
+  await tryImport('exportGlb', './js/riga2/21-export-glb.js');
+  await tryImport('demo', './js/riga2/24-demo-rigs.js');
+  await tryImport('uiIkFk', './js/riga2/22-ui-ikfk.js');
+  await tryImport('uiProfiles', './js/riga2/23-ui-profiles.js');
+  // Clip builders 13-17 (moi module co CLIPS rieng). Ten file lay theo file
+  // that da giao; giu them ten du phong theo CONTRACT de khong chet khi doi ten.
+  const CLIP_FILES = {
+    13: ['13-clip-idle-walk-run.js'],
+    14: ['14-clip-attack.js', '14-clip-run-jump.js'],
+    15: ['15-clip-monster.js', '15-clip-attack.js'],
+    16: ['16-clip-quadruped.js', '16-clip-hurt-death.js'],
+    17: ['17-clip-nonhuman.js', '17-clip-quadruped-monster.js'],
+  };
+  for (const n of [13, 14, 15, 16, 17]) {
+    const m = await tryImportAny(`clip${n}`, CLIP_FILES[n].map((f) => `./js/riga2/${f}`));
+    if (m?.CLIPS) Object.assign(clipBuilders, m.CLIPS);
+  }
+  renderModuleStatus();
+
+  // Mount panel UI 22/23 neu co; neu khong, giu control tinh da co trong HTML.
+  if (mods.uiIkFk?.buildIkFkPanel) {
+    const panel = mods.uiIkFk.buildIkFkPanel(document,
+      { ikFkBlend: state.ikFkBlend, mode: state.mode, selectedTarget: 'hand_L', selectedChain: 'arm_L' },
+      { onBlend: (v) => setBlend(v), onSwitchIkFk: (m) => switchMode(m), onSnapFkFromIk: () => snapFkToIk() });
+    if (panel) { $('ikfkPanelContent').innerHTML = ''; $('ikfkPanelContent').appendChild(panel); }
+  }
+  // KHÔNG mount panel module 23 vào #planPanelContent: panel tĩnh trong HTML
+  // đã có đủ plan select + meta + clip list, và mount sẽ xoá #clipListWrap /
+  // #planMeta khiến refreshClipList/loadDemoRig mất chỗ bám. Module 23 vẫn
+  // được nạp (hiện ở mục MODULES) và buildClipList/updateProfilePanel của nó
+  // được test riêng bằng fake DOM (check-group-d); shell dùng list tĩnh bên
+  // dưới để khớp CSS + markActiveClip (#clipList .clip-item).
+
+  // Wire static controls (luon ton tai, ke ca khi 22/23 thieu).
+  $('planSelect')?.addEventListener('change', (e) => {
+    state.planId = e.target.value; refreshClipList(); loadDemoRig();
+  });
+  $('ikFkBlend')?.addEventListener('input', (e) => setBlend(parseFloat(e.target.value)));
+  document.querySelectorAll('#modeSegmented button').forEach((b) =>
+    b.addEventListener('click', () => switchMode(b.dataset.mode)));
+  $('snapIkToFkBtn')?.addEventListener('click', snapIkToFk);
+  $('snapFkToIkBtn')?.addEventListener('click', snapFkToIk);
+  $('autoRigBtn')?.addEventListener('click', autoRig);
+  $('validateBtn')?.addEventListener('click', updateValidationPanel);
+  $('exportTopBtn')?.addEventListener('click', exportGlb);
+  $('loadDemoBtn')?.addEventListener('click', loadDemoRig);
+  $('emptyLoadDemoBtn')?.addEventListener('click', loadDemoRig);
+  $('playBtn')?.addEventListener('click', () => {
+    if (!threeClip) { toast('Chọn một clip trước rồi Play.', 'warn'); return; }
+    state.playing = !state.playing;
+    $('playBtn').textContent = state.playing ? '⏸' : '▶';
+    if (state.playing && mixer) mixer.clipAction(threeClip).play();
+    else if (mixer) mixer.clipAction(threeClip).paused = true;
+  });
+  $('stopBtn')?.addEventListener('click', stopPlayback);
+  $('toStartBtn')?.addEventListener('click', () => {
+    if (mixer && threeClip) { mixer.setTime(0); state.time = 0; updateTransport(); }
+  });
+  $('loopToggle')?.addEventListener('change', (e) => { state.loop = e.target.checked; });
+  $('speedSelect')?.addEventListener('change', (e) => { state.speed = parseFloat(e.target.value); });
+  $('timeScrubber')?.addEventListener('input', (e) => {
+    if (mixer && threeClip && state.duration) {
+      mixer.setTime(parseFloat(e.target.value) * state.duration);
+      state.time = parseFloat(e.target.value) * state.duration;
+      $('currentTime').textContent = fmtTime(state.time);
+    }
+  });
+  $('frontView')?.addEventListener('click', () => { if (camera) { camera.position.set(0, 1.4, 4.2); controls?.update(); } });
+  $('sideView')?.addEventListener('click', () => { if (camera) { camera.position.set(4.2, 1.4, 0); controls?.update(); } });
+  $('resetView')?.addEventListener('click', () => { if (camera) { camera.position.set(2.6, 1.9, 3.4); controls?.target.set(0, 1.0, 0); controls?.update(); } });
+  $('helpBtn')?.addEventListener('click', () => $('helpModal').classList.remove('hidden'));
+  $('closeHelp')?.addEventListener('click', () => $('helpModal').classList.add('hidden'));
+  $('helpModal')?.addEventListener('click', (e) => { if (e.target === $('helpModal')) $('helpModal').classList.add('hidden'); });
+  document.querySelectorAll('.mode-tab').forEach((t) =>
+    t.addEventListener('click', () => {
+      document.querySelectorAll('.mode-tab').forEach((x) => x.classList.remove('active'));
+      t.classList.add('active');
+      setStatus(`Mode: ${t.dataset.mode}.`);
+    }));
+
+  refreshClipList();
+  setBlend(1);
+  if (ok3d) loadDemoRig();
+  const missing = modStatus.filter((m) => m.status !== 'OK').map((m) => m.name);
+  if (missing.length) {
+    setStatus(`Shell sẵn sàng — thiếu ${missing.length} module: ${missing.join(', ')}.`);
+  } else {
+    setStatus('Shell sẵn sàng — đủ module.');
+  }
+}
+boot();
+</script>
+</body>
+</html>
