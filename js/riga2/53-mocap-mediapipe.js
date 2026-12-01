@@ -26,6 +26,14 @@
 //   cổ tay/cổ chân xoay dọc trục KHÔNG đo được bằng cách này.
 // - Tay/chân chỉ có khi landmark đủ tin cậy; khớp thiếu quá maxGap frame
 //   thì để null và ghi vào unrecoverable, không bịa vị trí.
+// - Tay/mat RIENG: 33 diem pose chi co co tay + 3 dau ngon (pinky/index/
+//   thumb) + mui/mat/mom — KHONG du de track ngon/mat that. 2.3 them
+//   HandLandmarker (21 diem/ban tay, co khop ngon — trackHandPose) va
+//   FaceLandmarker (478 diem + 52 blendshape) that, cung bundle tasks-vision.
+// - SUA 2.3: PoseLandmarker tra presence = 0 cho ca 33 landmark nen
+//   landmarkConfidence() cu average (visibility+presence)/2 lam mean
+//   confidence giam mot nua (0,951 -> 0,476) va pha recoverMissingJoints.
+//   Nay chi average khi presence > 0; presence = 0 thi dung visibility.
 
 import { retargetClip } from './19-retarget.js';
 
@@ -35,6 +43,14 @@ export const POSE_LANDMARKER_CDN = Object.freeze({
   wasm: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
   // Model pose_landmarker_lite (.task) do Google host — chạy local sau khi tải.
   modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+});
+// Model tay (21 landmark/ngon tay co khop) + mat (478 landmark + 52 blendshape),
+// cung bundle tasks-vision 0.10.14, cung host storage.googleapis.com.
+export const HAND_LANDMARKER_CDN = Object.freeze({
+  modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+});
+export const FACE_LANDMARKER_CDN = Object.freeze({
+  modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
 });
 export const VIDEO_FORMATS = Object.freeze(['mp4', 'webm']);
 export const SOURCE = 'mediapipe-poselandmarker-local';
@@ -167,7 +183,7 @@ export function isPoseLandmarkerAvailable() {
   return { available: hasBrowser(),
     reason: hasBrowser() ? null : 'Không có window/document (node) — PoseLandmarker không chạy được.' };
 }
-export async function loadPoseLandmarker({ timeoutMs = 10000, modelAssetPath = POSE_LANDMARKER_CDN.modelAssetPath } = {}) {
+export async function loadPoseLandmarker({ timeoutMs = 10000, modelAssetPath = POSE_LANDMARKER_CDN.modelAssetPath, delegate = 'GPU' } = {}) {
   if (!hasBrowser()) {
     return { available: false, source: SOURCE,
       reason: 'PoseLandmarker cần trình duyệt + nạp được CDN — trong node trả available:false.' };
@@ -180,12 +196,12 @@ export async function loadPoseLandmarker({ timeoutMs = 10000, modelAssetPath = P
       const vision = await import(POSE_LANDMARKER_CDN.visionBundle);
       const fileset = await vision.FilesetResolver.forVisionTasks(POSE_LANDMARKER_CDN.wasm);
       const landmarker = await vision.PoseLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath, delegate: 'GPU' },
+        baseOptions: { modelAssetPath, delegate },
         runningMode: 'VIDEO', numPoses: 1,
         minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
       });
-      return { available: true, source: SOURCE, landmarker, runningMode: 'VIDEO', numPoses: 1 };
+      return { available: true, source: SOURCE, landmarker, runningMode: 'VIDEO', numPoses: 1, delegate };
     } catch (e) {
       return { available: false, source: SOURCE,
         reason: `Không nạp được MediaPipe PoseLandmarker từ CDN: ${e?.message ?? String(e)}` };
@@ -195,13 +211,83 @@ export async function loadPoseLandmarker({ timeoutMs = 10000, modelAssetPath = P
 }
 
 // ---------------------------------------------------------------------------
+// 2b. HandLandmarker (21 landmark/ban tay, co khop ngon) + FaceLandmarker
+// (478 landmark + 52 blendshape) — cung bundle tasks-vision, chay local.
+// Kiem that tren Chromium headless + video mua quyen (xem docs/flips-2.3):
+// tay R/L moi ben 1 ban tay, 21 landmark, handedness score 0,698/0,609;
+// mat 1 mat, 478 landmark, 52 blendshape (mouthPucker 0,877 cao nhat).
+// Luu y: handedness ca 2 crop deu tra 'Right' tren video nay (co the video
+// bi lat guong truoc camera) — khong dung handedness de phan biet trai/phai
+// khi chua kiem bang mat; vi tri co tay back-map moi la can cu.
+// ---------------------------------------------------------------------------
+async function loadVisionTask({ timeoutMs = 10000, modelAssetPath, create }) {
+  if (!hasBrowser()) {
+    return { available: false, source: SOURCE,
+      reason: 'Landmarker cần trình duyệt + nạp được CDN — trong node trả available:false.' };
+  }
+  const timeout = new Promise((resolve) => setTimeout(
+    () => resolve({ available: false, source: SOURCE, reason: `Hết thời gian ${timeoutMs} ms chờ CDN MediaPipe (có thể CDN bị chặn/offline).` }),
+    timeoutMs));
+  const load = (async () => {
+    try {
+      const vision = await import(POSE_LANDMARKER_CDN.visionBundle);
+      const fileset = await vision.FilesetResolver.forVisionTasks(POSE_LANDMARKER_CDN.wasm);
+      const landmarker = await create(vision, fileset, modelAssetPath);
+      return { available: true, source: SOURCE, landmarker };
+    } catch (e) {
+      return { available: false, source: SOURCE,
+        reason: `Không nạp được MediaPipe Landmarker từ CDN: ${e?.message ?? String(e)}` };
+    }
+  })();
+  return Promise.race([load, timeout]);
+}
+/**
+ * loadHandLandmarker({timeoutMs, modelAssetPath, delegate, numHands})
+ * Tay: 21 landmark/ban tay (0 wrist, 1-4 thumb, 5-8 index, 9-12 middle,
+ * 13-16 ring, 17-20 pinky). Tra {available, landmarker} (browser) hoac
+ * {available:false, reason} (node/CDN chan).
+ */
+export async function loadHandLandmarker({ timeoutMs = 10000, modelAssetPath = HAND_LANDMARKER_CDN.modelAssetPath, delegate = 'GPU', numHands = 2 } = {}) {
+  const r = await loadVisionTask({ timeoutMs, modelAssetPath,
+    create: (vision, fileset, path) => vision.HandLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: path, delegate },
+      runningMode: 'IMAGE', numHands,
+      minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+    }),
+  });
+  return r.available ? { ...r, runningMode: 'IMAGE', numHands, delegate, model: 'HandLandmarker' } : r;
+}
+/**
+ * loadFaceLandmarker({timeoutMs, modelAssetPath, delegate, numFaces,
+ * outputFaceBlendshapes}) — mat: 478 landmark + 52 blendshape (khi bat
+ * outputFaceBlendshapes). Tra {available, landmarker} hoac {available:false}.
+ */
+export async function loadFaceLandmarker({ timeoutMs = 10000, modelAssetPath = FACE_LANDMARKER_CDN.modelAssetPath, delegate = 'GPU', numFaces = 1, outputFaceBlendshapes = true } = {}) {
+  const r = await loadVisionTask({ timeoutMs, modelAssetPath,
+    create: (vision, fileset, path) => vision.FaceLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: path, delegate },
+      runningMode: 'IMAGE', numFaces, outputFaceBlendshapes,
+      minFaceDetectionConfidence: 0.5, minFacePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+    }),
+  });
+  return r.available ? { ...r, runningMode: 'IMAGE', numFaces, outputFaceBlendshapes, delegate, model: 'FaceLandmarker' } : r;
+}
+
+// ---------------------------------------------------------------------------
 // 3. Confidence từng khớp + landmark -> khớp (mét)
 // ---------------------------------------------------------------------------
 function landmarkConfidence(lm) {
   if (!lm) return 0;
   const v = isNum(lm.visibility) ? lm.visibility : null;
   const p = isNum(lm.presence) ? lm.presence : null;
-  if (v != null && p != null) return (v + p) / 2;
+  // SUA 2.3 (bug do that tren video that): PoseLandmarker tra presence = 0
+  // cho CA 33 landmark (presence khong duoc dien cho pose — chi co
+  // visibility moi co y nghia). Averaging cu (v+p)/2 ha mean confidence
+  // xuong mot nua (0,951 -> 0,476) va lam recoverMissingJoints coi 28/33
+  // khop la "thieu" (recovered 0, unrecoverable 19). Quy tac moi: chi
+  // average khi presence that su duoc dien (> 0); presence = 0/absent thi
+  // dung visibility. Test that: video mua quyen 20/20 frame, meanVis 0,951.
+  if (v != null && p != null && p > 0) return (v + p) / 2;
   return v ?? p ?? 0;
 }
 // landmarks: 33 {x,y,z,visibility?,presence?} theo thứ tự POSE_LANDMARKS.
@@ -283,6 +369,120 @@ export function landmarksToJoints(landmarks, { heightM = 1.7, imageWidth = 1280,
     heightAssumedM: heightM,
     depthNote: 'z ước tính từ z tương đối của MediaPipe (gốc ở hông) — không phải depth đo thật.',
     scaleNote: 'Scale mét từ hông->mũi ≈ 0.42 × chiều cao (ước lượng, ghi rõ).' };
+}
+
+// ---------------------------------------------------------------------------
+// 3b. Hand (21 landmark) + Face (478 landmark) tracking — toan thuan, node-safe
+// HandLandmarker tra 21 diem/ban tay (khong co visibility/presence — ban tay
+// detect duoc la tin cay, do tin cay nam o handedness.score). FaceLandmarker
+// tra 478 diem + 52 blendshape (khi bat outputFaceBlendshapes).
+// Chi so mat theo Face Mesh 478 chuan cua MediaPipe (da kiem bang mat tren
+// frame that: mui 1 o giua, 2 khoe mieng 61/291 doi xung, 2 mat ngoai 33/263
+// doi xung, cam 152 duoi mui): noseTip 1, chin 152, mouth 61/291,
+// eyeOuter 33/263, mi tren/duoi trai 159/145, phai 386/374.
+// ---------------------------------------------------------------------------
+export const HAND_LANDMARK_FINGERS_53 = Object.freeze({
+  thumb: [1, 2, 3, 4], index: [5, 6, 7, 8], middle: [9, 10, 11, 12],
+  ring: [13, 14, 15, 16], pinky: [17, 18, 19, 20],
+});
+export const FACE_KEY_INDICES_53 = Object.freeze({
+  noseTip: 1, chin: 152, mouthLeft: 61, mouthRight: 291,
+  eyeOuterLeft: 33, eyeOuterRight: 263,
+  lidUpperLeft: 159, lidLowerLeft: 145, lidUpperRight: 386, lidLowerRight: 374,
+});
+function handAngleDeg(a, b, c) {
+  const v1 = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const v2 = [c[0] - b[0], c[1] - b[1], c[2] - b[2]];
+  const l1 = Math.hypot(...v1), l2 = Math.hypot(...v2);
+  if (l1 < 1e-12 || l2 < 1e-12) return NaN;
+  return Math.acos(clamp((v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2]) / (l1 * l2), -1, 1)) * 180 / Math.PI;
+}
+function handDist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
+/**
+ * analyzeHandLandmarks(handLandmarks, {handedness}={}) — 21 diem [x,y,z]
+ * (chuan hoa 0..1) cua 1 ban tay -> goc gap tung ngon (mcp/pip/dip + tong
+ * curl, giong phep do cua module 57 mapHandLandmarks), do xoe ngon,
+ * vi tri co tay. Tra {available, fingers, spreadDeg, wristPos, ...}.
+ * Kiem that: tay R video mua quyen: index curl 27,6°, thumb 81,9°,
+ * spread 9,8°; tay L: index 11,9°, thumb 46,5°, spread 8,8°.
+ */
+export function analyzeHandLandmarks(handLandmarks, { handedness = null } = {}) {
+  if (!Array.isArray(handLandmarks) || handLandmarks.length < 21) {
+    return { available: false, reason: `Cần đủ 21 landmark tay, nhận được ${handLandmarks?.length ?? 0}.` };
+  }
+  const pts = handLandmarks.map((p) => {
+    if (Array.isArray(p)) return [p[0], p[1], p[2] ?? 0];
+    if (p && isNum(p.x) && isNum(p.y)) return [p.x, p.y, isNum(p.z) ? p.z : 0];
+    return null;
+  });
+  if (pts.some((p) => !p || !p.every(isNum))) {
+    return { available: false, reason: 'Landmark tay phải là [x,y,z] hoặc {x,y,z} số hữu hạn.' };
+  }
+  const fingers = {};
+  for (const [finger, idx] of Object.entries(HAND_LANDMARK_FINGERS_53)) {
+    const [mcp, pip, dip, tip] = idx.map((i) => pts[i]);
+    const mcpDeg = +(180 - handAngleDeg(pts[0], mcp, pip)).toFixed(1);
+    const pipDeg = +(180 - handAngleDeg(mcp, pip, dip)).toFixed(1);
+    const dipDeg = +(180 - handAngleDeg(pip, dip, tip)).toFixed(1);
+    fingers[finger] = {
+      mcpDeg, pipDeg, dipDeg,
+      curlDeg: +Math.min(270, Math.max(0, mcpDeg + pipDeg + dipDeg)).toFixed(1),
+      tipPos: [...tip],
+    };
+  }
+  const indexDir = pts[8].map((v, i) => v - pts[5][i]);
+  const pinkyDir = pts[20].map((v, i) => v - pts[17][i]);
+  const li = Math.hypot(...indexDir), lp = Math.hypot(...pinkyDir);
+  const spreadDeg = (li > 1e-12 && lp > 1e-12)
+    ? +(Math.acos(clamp((indexDir[0] * pinkyDir[0] + indexDir[1] * pinkyDir[1] + indexDir[2] * pinkyDir[2]) / (li * lp), -1, 1)) * 180 / Math.PI).toFixed(1)
+    : 0;
+  return {
+    available: true, source: SOURCE, model: 'HandLandmarker',
+    fingers, spreadDeg, wristPos: [...pts[0]],
+    handedness: handedness ? { categoryName: handedness.categoryName ?? null, score: handedness.score ?? null } : null,
+    handednessNote: 'HandLandmarker co the tra handedness sai khi video bi lat guong — kiem vi tri co tay truoc khi dung trai/phai.',
+    note: 'Chi phan tich landmark DA detect — detection can HandLandmarker that o trinh duyet (loadHandLandmarker).',
+  };
+}
+/**
+ * analyzeFaceLandmarks(faceLandmarks) — 478 diem [x,y,z] chuan hoa 0..1
+ * -> bbox, mui/cam/khoe mieng, khoang cach 2 mat, do mo mat 2 ben (lid gap),
+ * tam mat. Khoang cach o don vi chuan hoa (0..1 cua anh), KHONG phai met.
+ * Kiem that: 1 mat, 478 diem, mieng rong 0,0395, mat cach 0,0865 (don vi
+ * chuan hoa), 52 blendshape (mouthPucker 0,877 cao nhat).
+ */
+export function analyzeFaceLandmarks(faceLandmarks) {
+  if (!Array.isArray(faceLandmarks) || faceLandmarks.length < 478) {
+    return { available: false, reason: `Cần đủ 478 landmark mặt, nhận được ${faceLandmarks?.length ?? 0}.` };
+  }
+  const pts = faceLandmarks.map((p) => {
+    if (Array.isArray(p)) return [p[0], p[1], p[2] ?? 0];
+    if (p && isNum(p.x) && isNum(p.y)) return [p.x, p.y, isNum(p.z) ? p.z : 0];
+    return null;
+  });
+  if (pts.some((p) => !p || !p.every(isNum))) {
+    return { available: false, reason: 'Landmark mặt phải là [x,y,z] hoặc {x,y,z} số hữu hạn.' };
+  }
+  const K = FACE_KEY_INDICES_53;
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const cx = xs.reduce((a, b) => a + b, 0) / pts.length;
+  const cy = ys.reduce((a, b) => a + b, 0) / pts.length;
+  const round4 = (v) => +v.toFixed(4);
+  return {
+    available: true, source: SOURCE, model: 'FaceLandmarker',
+    landmarkCount: pts.length,
+    bbox: { minX: round4(Math.min(...xs)), maxX: round4(Math.max(...xs)), minY: round4(Math.min(...ys)), maxY: round4(Math.max(...ys)) },
+    centroid: [round4(cx), round4(cy)],
+    noseTip: pts[K.noseTip].map(round4),
+    chin: pts[K.chin].map(round4),
+    mouthLeft: pts[K.mouthLeft].map(round4),
+    mouthRight: pts[K.mouthRight].map(round4),
+    mouthWidth: round4(handDist(pts[K.mouthLeft], pts[K.mouthRight])),
+    eyeDistance: round4(handDist(pts[K.eyeOuterLeft], pts[K.eyeOuterRight])),
+    eyeApertureLeft: round4(handDist(pts[K.lidUpperLeft], pts[K.lidLowerLeft])),
+    eyeApertureRight: round4(handDist(pts[K.lidUpperRight], pts[K.lidLowerRight])),
+    unitNote: 'Khoang cach o don vi chuan hoa 0..1 cua anh (khong phai met); blendshape (52 muc, vd mouthPucker) nam o ket qua FaceLandmarker, khong phai o day.',
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -536,5 +736,8 @@ export function createVideoMocapSession({ video, landmarker, onFrame = null, sam
 export function mocapMediapipeStatus() {
   return { source: SOURCE, model: 'MediaPipe PoseLandmarker (tasks-vision, local, CDN)',
     browser: isPoseLandmarkerAvailable(), videoFormats: [...VIDEO_FORMATS],
-    note: 'PoseLandmarker là thư viện MediaPipe chạy local — không phải model AI riêng của RIGA, không backend/key.' };
+    handModel: 'MediaPipe HandLandmarker (21 landmark/ban tay, local, CDN)',
+    faceModel: 'MediaPipe FaceLandmarker (478 landmark + 52 blendshape, local, CDN)',
+    handFaceLoaders: { loadHandLandmarker: typeof loadHandLandmarker === 'function', loadFaceLandmarker: typeof loadFaceLandmarker === 'function' },
+    note: 'PoseLandmarker là thư viện MediaPipe chạy local — không phải model AI riêng của RIGA, không backend/key. Tay/mặt dùng Hand/Face Landmarker riêng (không phải 33 điểm pose).' };
 }

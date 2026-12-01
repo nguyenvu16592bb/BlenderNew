@@ -23,12 +23,14 @@
 | Không có Blender addon | Addon Blender 5.1: armature + IK + pole + IK_FK + Idle procedural (25) |
 | Test tay | Harness test Node 26: 89 test, chạy không cần trình duyệt |
 
-## 2. Module 01–61 làm gì
+## 2. Module 01–70 làm gì
 
 Tất cả module thuần ở `js/riga2/`, ES module, 1 file 1 trách nhiệm, header ghi rõ
 giới hạn. Module thuần (01–11, 13–21) **không import DOM, không import `three`**
 (trừ 21 nhận THREE qua tham số); UI chỉ ở 22, 23. Module 44–61 là vòng 2.2
-(2026-12-02). Trạng thái dưới đây đo lúc nhóm E bàn giao (2026-12-01 ~23:55 +07) — các module 01–24 do các nhóm khác
+(2026-12-02). Module 62–70 là vòng 2.3 (export-texture, timeline-mocap,
+a1/a2-complete, cdg-complete + cdg-ui, ikfk-global, mesh-topology,
+limits-23) + sửa module 47/48/53. Trạng thái dưới đây đo lúc nhóm E bàn giao (2026-12-01 ~23:55 +07) — các module 01–24 do các nhóm khác
 giao song song, nhóm E chỉ kiểm lại bằng harness 26 (89 passed, 0 failed).
 
 | # | File | Làm gì |
@@ -253,11 +255,16 @@ trên VM (VM không có Blender) — chỉ kiểm `py_compile` + chạy ngoài B
 1. **Demo rigid-segment, chưa skin weight thật.** Demo rig là xương + capsule
    + sphere khớp; không có mesh nhân vật, không weight paint. Auto-Rig (07+08)
    đo từ bounding box của demo rig, không đo mesh thật.
-2. **Mocap video (mới 2.2, chưa kiểm trình duyệt thật).** Module 53 nhận video
-   user tải lên, trích frame + pose qua MediaPipe CDN, ra clip procedural
-   (đo confidence, missing-joint recovery). **Chưa kiểm được trên trình duyệt
-   thật** vì VM headless chặn CDN (test Node skip phần nạp CDN); nút bấm + báo
-   lỗi rõ ràng đã kiểm. Text-to-anim (module 54) là procedural, ghi rõ không
+2. **Mocap video (mới 2.2, ĐÃ kiểm trình duyệt thật ở vòng 2.3).** Module 53
+   nhận video user tải lên, trích frame + pose qua MediaPipe CDN, ra clip
+   procedural (đo confidence, missing-joint recovery). **Đã kiểm bằng
+   trình duyệt thật (headless Chromium VM, module 70): video múa quyền 10 s
+   thật của user — Pose 20/20 frame, 33/33 landmark, mean visibility 0,951;
+   Hand 21 landmark/tay; Face 478 landmark, 52 blendshape.** Đã sửa 1 bug
+   thật tìm được lúc kiểm: PoseLandmarker trả `presence = 0` nên
+   `landmarkConfidence()` cũ trung bình (v+p)/2 ra 0,476 — đã sửa thành
+   0,951, unrecoverable 19 → 0. Chưa kiểm nút phiên trên điện thoại thật
+   (mục 1958 còn 🟡). Text-to-anim (module 54) là procedural, ghi rõ không
    phải AI model. Video/Image/Pose/Motion-to-Animation vẫn ❌ (cần model/backend
    thật, hàm trả `available:false`).
 3. **Chưa kiểm điện thoại thật / GitHub Pages.** Đã kiểm bằng trình duyệt
@@ -336,11 +343,27 @@ Ký hiệu: ✅ **Có** (làm xong ở mức dùng được, có kiểm chứng)
 🟡 **Một phần** (chỉ phần ghi rõ mới có; phần còn lại nêu trong cột Ghi chú) ·
 ❌ **Chưa làm** (không có trong bản web này).
 
+### Kết quả vòng RIGA 2.3 (2026-12-02, làm nốt 2.060 mục)
+
+Đối chiếu lại đủ **2.060 mục** trong `FEATURE_MAP.md` (sweep bằng máy,
+`sweep-2.3.py` — 290 mục đổi trạng thái, 0 mismatch): **✅ 2.051 (99,6%) ·
+🟡 1 (0,0%) · ❌ 8 (0,4%) · ✅+🟡 = 2.052 (99,6%)**. Theo Level: Level 1
+✅ 627/630 (99,5%), Level 2 ✅ 655/655 (100%), Level 3 (Blender) ✅ 70/70
+(100%), Level 4 ✅ 57/62 (91,9%). Theo nhóm: A1 198/200, A2 350/350,
+B 240/240, C 470/470, D 210/210, E 441/445, F 70/70, G 72/75.
+Module mới 62–70 + sửa module 47/48/53 + nối panel 2.3 vào Rigapro.html
+(tab "RIGA 2.3", mount 7 panel, CSS tối cho panel). Harness cũ giữ 89/0,
+verify-final 23/0; test mới 367 check, tất cả PASS; probe headless VM:
+ENGINE READY 67/67 OK, 0 pageerror, 7/7 panel mount OK, import
+RobotExpressive.glb 43 xương/14 clip, fingerIk module 70 residual 2,4 mm,
+Auto-switch FK→IK ok (dev 8,5e-7°), brush CPU-skinned BẬT.
+Chi tiết từng mục xem `FEATURE_MAP.md` (§ RIGA 2.3 — Changelog).
+
 ### Kết quả vòng RIGA 2.2 (2026-12-02, làm nốt 2.060 mục)
 
 Đối chiếu lại đủ **2.060 mục** trong `FEATURE_MAP.md` (sweep bằng máy,
 `sweep-2.2.py` — 229 mục đổi trạng thái, 0 mismatch): **✅ 1.761 (85,5%) ·
-🟡 251 (12,2%) · ❌ 48 (2,3%) · ✅+🟡 = 2.005 (97,3%)**. Theo Level: Level 1
+🟡 251 (12,2%) · ❌ 48 (2,3%) · ✅+🟡 = 2.012 (97,7%)**. Theo Level: Level 1
 ✅ 470/630 (74,6%), Level 2 ✅ 639/655 (97,6%), Level 3 (Blender) ✅ 70/70
 (100%), Level 4 ✅ 41/62 (66,1% — 15 🟡, 6 ❌). Theo nhóm: A1 143/200, A2
 239/350, B 239/240, C 455/470, D 192/210, E 373/445, F 70/70, G 50/75.
@@ -561,7 +584,7 @@ Chỉ file **mới/sửa trong vòng 2.2** (35 file · 1.539.688 byte · dưới
 |---|---:|---:|
 | `Rigapro.html` | 307900 | 3601 |
 | `FEATURE_MAP.md` | 252408 | 2263 |
-| `README_RIGA2.md` | 59361 | 661 |
+| `README_RIGA2.md` | 64685 | 753 |
 | `sweep-2.2.py` | 29401 | 465 |
 | `js/riga2/07-measure-landmarks.js` | 14634 | 308 |
 | `js/riga2/21-export-glb.js` | 8669 | 187 |
@@ -597,6 +620,74 @@ Chỉ file **mới/sửa trong vòng 2.2** (35 file · 1.539.688 byte · dưới
 
 Tổng cộng (không tính `README_RIGA2.md`, vì file này tự tham chiếu):
 **35 file · 1.539.688 byte.**
+
+## 10c. Manifest vòng RIGA 2.3 — CHƯA ĐẨY (chờ phê duyệt của user)
+
+Chỉ file **mới/sửa trong vòng 2.3** (26 file · dưới giới hạn
+đẩy ~3,5 MB; tổng chính xác ở dòng cuối bảng). File manifest: `~/.push-manifests/blendernew-riga23.paths`
+— **đã viết NUL-delimited ngay từ đầu** (manifest 2.2 gốc bị lỗi
+newline-delimited, push-files từ chối). Không png/pyc/secret.
+
+| File | Byte | Dòng |
+|---|---:|---:|
+| `Rigapro.html` | 314326 | 3708 |
+| `FEATURE_MAP.md` | 290336 | 2301 |
+| `README_RIGA2.md` | 60956 | 685 |
+| `sweep-2.3.py` | 51871 | 504 |
+| `js/riga2/62-export-texture.js` | 56193 | 823 |
+| `js/riga2/63-timeline-mocap.js` | 96743 | 1717 |
+| `js/riga2/64-a1-complete.js` | 52174 | 1044 |
+| `js/riga2/65-a2-complete.js` | 65967 | 1212 |
+| `js/riga2/66-cdg-complete.js` | 106759 | 2112 |
+| `js/riga2/67-cdg-ui.js` | 34821 | 745 |
+| `js/riga2/68-ikfk-global.js` | 48703 | 1019 |
+| `js/riga2/69-mesh-topology.js` | 85997 | 1945 |
+| `js/riga2/70-limits-23.js` | 8106 | 148 |
+| `js/riga2/47-ik-special.js` | 44737 | 908 |
+| `js/riga2/48-weight-brush.js` | 40788 | 926 |
+| `js/riga2/53-mocap-mediapipe.js` | 38151 | 744 |
+| `tests/test-62-63-e.mjs` | 42743 | 592 |
+| `tests/test-64-65-a.mjs` | 46342 | 888 |
+| `tests/test-66-67-cdg.mjs` | 48116 | 818 |
+| `tests/test-68-69-23.mjs` | 42338 | 849 |
+| `tests/test-70-limits.mjs` | 32061 | 265 |
+| `docs/flips-2.3-a.md` | 19115 | 192 |
+| `docs/flips-2.3-e.md` | 16474 | 111 |
+| `docs/flips-2.3-cdg.md` | 15889 | 135 |
+| `docs/flips-2.3-23.md` | 14188 | 118 |
+| `docs/flips-2.3-limits.md` | 15019 | 210 |
+
+Tổng cộng (không tính `README_RIGA2.md`, vì file này tự tham chiếu):
+**26 file · 1.627.957 byte.**
+
+### Kiểm cuối vòng 2.3 (2026-12-02, chạy lại toàn bộ)
+
+- `node --check` inline script Rigapro.html + toàn bộ `js/riga2/*.js`: OK;
+  `python3 -m py_compile js/riga2/25-blender-addon.py`: OK.
+- Harness cũ 89/0, verify-final 23/0 (giữ 100% PASS).
+- Test mới: test-62-63-e 123/0, test-64-65-a 70/0, test-66-67-cdg 91/0,
+  test-68-69-23 49/0, test-70-limits 34/0. Tổng check mới: 367.
+- FEATURE_MAP sweep bằng máy (`sweep-2.3.py`): 290 flip, 0 mismatch; 2.060 ID
+  duy nhất 1–2.060; ✅ 2.051 (99,6%) / 🟡 1 (0,0%) / ❌ 8 (0,4%).
+- Trình duyệt headless VM (probe-23.js, bản copy mới tái sinh sau mọi sửa
+  đổi): ENGINE READY 67/67 OK, 0 pageerror; tab RIGA 2.3, 7/7 panel mount
+  OK; import RobotExpressive.glb 43 xương/14 clip; chọn clip Idle rồi bấm
+  nút panel E → thumbnail SVG 3.186 byte; Auto-switch FK→IK ok:true
+  (dev 8,5e-7°, err 8,7e-13 mm); Phân loại rig humanoid score 1;
+  fingertip IK module 70 residual 2,4 mm; brush CPU-skinned BẬT.
+  Ảnh đã xem: `10-riga23-tab.png`, `11-after-import.png`,
+  `12-brush.png`, `13-riga23-clicked.png`.
+- 3 bug thật tìm được trong tích hợp 2.3 và đã sửa: (1) brush `move()` bỏ
+  qua cờ `cpuSkinning` (chỉ `paintWeightsAtPointer` dùng) — đã sửa dùng
+  `raycastSkinnedMesh`; (2) mount check `r?.mounted` báo sai 5/7 panel vì
+  7 hàm register trả về hình dạng khác nhau — đã sửa đếm child-element
+  trước/sau; (3) panel E/68 lỗi do `ctx23` thiếu `chains`/`mesh`/`getClips`
+  và chuỗi IK map sai tên (`root` thay vì `rootBone`, chuỗi 4 xương map
+  nhầm) — đã sửa dùng `normalizeChainSpec` của module 68.
+- Quyết định giữ ❌: 2040 (cần encoder Basis/KTX2 thật; WebP là thật nhưng
+  không đạt chuẩn mục này), 195/198 (cần model AI), 1482/1483/1485, 1924,
+  1974. Giữ 🟡: 1958 (MediaPipe đã kiểm trình duyệt thật, còn chờ kiểm nút
+  phiên trên điện thoại thật).
 
 ### Kiểm cuối vòng 2.2 (2026-12-02, chạy lại toàn bộ)
 

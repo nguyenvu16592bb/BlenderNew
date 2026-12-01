@@ -877,3 +877,31 @@ export function ikPosePresets() {
     },
   };
 }
+
+// --- Fingertip chain IK 3D (2.3, bo sung cho 315/321) ------------------------
+// Giai chain ngon tay o muc DIEM (FABRIK 3D, khong cap goc o muc diem):
+// khac voi CCD cua module 57 (chi xoay quanh truc Z cuc bo nen dau ngon
+// khong bao gio roi khoi mat phang curl — muc tieu lech Z 10 mm la
+// "khong toi duoc" du con trong tam). Solver nay cho biet muc tieu co toi
+// duoc trong 3D khong (reachable) va residual nho nhat dat duoc khi chi
+// doi vi tri cac khop (khong doi do dai doan). Dung lam "oracle" cho
+// solver pose 2 truc o module 70: neu FABRIK 3D da khong toi duoc thi muc
+// tieu that su ngoai tam; neu toi duoc ma CCD 1 truc khong toi thi loi o
+// truc xoay, khong phai o tam voi.
+/**
+ * solveFingertipChainIk(points, target, lengths, opts={iterations:50, tolerance:0.001})
+ * points: vi tri cac khop + dau ngon (N diem); lengths: N-1 do dai doan.
+ * Tra {points, error, converged, reachable, iterations}.
+ */
+export function solveFingertipChainIk(points, target, lengths, opts = {}) {
+  checkChain(points, lengths); checkVec(target, 'target');
+  const iterations = opts.iterations ?? 50;
+  const tolerance = opts.tolerance ?? 0.001;
+  if (!Number.isInteger(iterations) || iterations < 1) throw new Error('solveFingertipChainIk: iterations phai la so nguyen >= 1');
+  if (!(tolerance > 0)) throw new Error('solveFingertipChainIk: tolerance phai > 0');
+  const r = fabrikLocal(points, target, lengths, iterations, tolerance);
+  return {
+    points: r.points, error: r.error, converged: r.converged,
+    reachable: r.reachable, iterations: r.iterations, tolerance,
+  };
+}

@@ -47,6 +47,9 @@ function isVec3(v) {
 }
 function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
 function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function cross(a, b) {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
 function len(a) { return Math.hypot(a[0], a[1], a[2]); }
 function dist(a, b) { return len(sub(a, b)); }
 function toVec3(p) {
@@ -452,7 +455,16 @@ export function paintWeightsAtPoint(mesh, point, boneName, opts = {}) {
   const n = Math.floor(pos.length / 3);
   const normalAttr = attrs.normal;
   const weights = readSkinWeights(mesh);
-  const p = (i) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
+  // 2.3: opts.skinnedPositions (Float32Array, toa do local, cung count voi
+  // position) — vi tri vertex SAU skinning CPU; dung de so khoang cach khi
+  // mesh dang o pose khac bind pose. Khong co thi dung position (bind pose).
+  const skinned = opts.skinnedPositions;
+  if (skinned && (!skinned.length || skinned.length !== pos.length)) {
+    throw new Error('paintWeightsAtPoint: opts.skinnedPositions phai cung do dai voi position');
+  }
+  const p = (i) => (skinned
+    ? [skinned[i * 3], skinned[i * 3 + 1], skinned[i * 3 + 2]]
+    : [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]);
   // Size dynamics: pressure < 1 thu nhỏ radius.
   const radius = Math.max(0.005, o.radius * (1 + o.sizeDynamics * (o.pressure - 1)));
   const eff = clamp(o.strength * o.opacity * o.pressure * o.flow, 0, 1);
@@ -551,6 +563,13 @@ export function paintWeightsAtPoint(mesh, point, boneName, opts = {}) {
 // -------------------------------------------------------------- pointer ----
 // Raycast từ pointer (NDC {x,y}) lên mesh rồi vẽ 1 dab tại điểm trúng.
 // Trả {hit, point, faceIndex, distance, painted, affected} (hit=false nếu trượt).
+//
+// 2.3 — CPU-skinned raycast (opts.cpuSkinning): three r187 Raycaster chi
+// test BIND POSE cua SkinnedMesh nen mesh co bind pose tach khoi pose hien
+// tai (vd RobotExpressive — tay SkinnedMesh rieng, than mesh cung) thi ray
+// truot hoac trung sai vertex. Khi cpuSkinning=true, module tu skinning
+// bang CPU (computeSkinnedPositions) roi raycast tam giac da skin — khong
+// can three Raycaster intersectObject. Mac dinh false (giu hanh vi cu).
 export function paintWeightsAtPointer(mesh, raycaster, pointer, camera, boneName, opts = {}) {
   if (!raycaster || typeof raycaster.setFromCamera !== 'function' || typeof raycaster.intersectObject !== 'function') {
     throw new Error('paintWeightsAtPointer: raycaster phải có setFromCamera + intersectObject (three.js Raycaster)');
@@ -559,6 +578,19 @@ export function paintWeightsAtPointer(mesh, raycaster, pointer, camera, boneName
     throw new Error('paintWeightsAtPointer: pointer phải là {x, y} NDC');
   }
   raycaster.setFromCamera(pointer, camera);
+  if (opts.cpuSkinning) {
+    if (!raycaster.ray || !raycaster.ray.origin || !raycaster.ray.direction) {
+      throw new Error('paintWeightsAtPointer: cpuSkinning cần raycaster.ray {origin, direction} sau setFromCamera');
+    }
+    const hit = raycastSkinnedMesh(mesh, raycaster.ray.origin, raycaster.ray.direction);
+    if (!hit.hit) return { hit: false, point: null, painted: [], affected: 0, cpuSkinned: true };
+    const res = paintWeightsAtPoint(mesh, hit.point, boneName, { ...opts, skinnedPositions: hit.skinnedPositions });
+    return {
+      hit: true, point: res.hitPoint, faceIndex: hit.faceIndex ?? null,
+      distance: hit.distance ?? null, painted: res.painted, affected: res.affected,
+      boneIndex: res.boneIndex, cpuSkinned: true,
+    };
+  }
   const hits = raycaster.intersectObject(mesh, false);
   if (!Array.isArray(hits) || hits.length === 0 || !hits[0].point) {
     return { hit: false, point: null, painted: [], affected: 0 };
@@ -573,6 +605,173 @@ export function paintWeightsAtPointer(mesh, raycaster, pointer, camera, boneName
     painted: res.painted,
     affected: res.affected,
     boneIndex: res.boneIndex,
+  };
+}
+
+// ------------------------------------------------------- CPU-skinned (2.3) ---
+// Raycast len mesh SAU KHI skinning bang CPU — cho mesh co bind pose tach
+// khoi pose hien tai (vd RobotExpressive). Cong thuc three.js:
+//   skinnedLocal = Σ w_i * (bone.matrixWorld * boneInverse_i) * bindPos
+// (bone.matrixWorld + boneInverse deu chua matrixWorld cua mesh nen tich
+// cua chung la bien dang tuong doi trong khong gian local cua mesh; hit
+// point sau do doi lai world qua mesh.matrixWorld).
+// Mesh duck-type them: mesh.skeleton = { bones: [{matrixWorld:{elements}}],
+//   boneInverses: [{elements} | Float32Array] } (dung dang three SkinnedMesh).
+export function mat4MultiplyColumnMajor(a, b) {
+  const out = new Array(16).fill(0);
+  for (let col = 0; col < 4; col++) {
+    for (let row = 0; row < 4; row++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) s += a[k * 4 + row] * b[col * 4 + k];
+      out[col * 4 + row] = s;
+    }
+  }
+  return out;
+}
+export function transformPointMat4(m, p) {
+  const [x, y, z] = p;
+  return [
+    m[0] * x + m[4] * y + m[8] * z + m[12],
+    m[1] * x + m[5] * y + m[9] * z + m[13],
+    m[2] * x + m[6] * y + m[10] * z + m[14],
+  ];
+}
+function transformDirMat4(m, d) {
+  const [x, y, z] = d;
+  return [
+    m[0] * x + m[4] * y + m[8] * z,
+    m[1] * x + m[5] * y + m[9] * z,
+    m[2] * x + m[6] * y + m[10] * z,
+  ];
+}
+// Vi tri vertex sau skinning CPU (khong gian LOCAL cua mesh). Tra Float32Array.
+export function computeSkinnedPositions(mesh) {
+  const attrs = attributesOf(mesh);
+  const pos = attrArray(attrs.position, 'position');
+  const si = attrArray(attrs.skinIndex, 'skinIndex');
+  const sw = attrArray(attrs.skinWeight, 'skinWeight');
+  const n = Math.floor(pos.length / 3);
+  const skel = mesh?.skeleton;
+  if (!skel || !Array.isArray(skel.bones) || !Array.isArray(skel.boneInverses)) {
+    throw new Error('computeSkinnedPositions: mesh can skeleton {bones[], boneInverses[]} (three SkinnedMesh)');
+  }
+  if (skel.bones.length !== skel.boneInverses.length) {
+    throw new Error(`computeSkinnedPositions: bones (${skel.bones.length}) != boneInverses (${skel.boneInverses.length})`);
+  }
+  const boneMatrices = skel.bones.map((bone, i) => {
+    const mw = bone?.matrixWorld?.elements;
+    const inv = skel.boneInverses[i]?.elements ?? skel.boneInverses[i];
+    if (!mw || mw.length !== 16 || !inv || inv.length !== 16) {
+      throw new Error(`computeSkinnedPositions: bone ${i} thieu matrixWorld/boneInverse 4x4`);
+    }
+    return mat4MultiplyColumnMajor([...mw], [...inv]);
+  });
+  const out = new Float32Array(n * 3);
+  for (let vi = 0; vi < n; vi++) {
+    const bind = [pos[vi * 3], pos[vi * 3 + 1], pos[vi * 3 + 2]];
+    let acc = [0, 0, 0];
+    let wsum = 0;
+    for (let k = 0; k < 4; k++) {
+      const w = sw[vi * 4 + k];
+      if (w <= 0) continue;
+      const bi = si[vi * 4 + k];
+      if (bi < 0 || bi >= boneMatrices.length) throw new Error(`computeSkinnedPositions: vertex ${vi} skinIndex ${bi} vuot so xuong ${boneMatrices.length}`);
+      const tp = transformPointMat4(boneMatrices[bi], bind);
+      acc = [acc[0] + tp[0] * w, acc[1] + tp[1] * w, acc[2] + tp[2] * w];
+      wsum += w;
+    }
+    // Vertex khong co influence nao (wsum = 0) giu nguyen bind pose.
+    out[vi * 3] = wsum > 0 ? acc[0] : bind[0];
+    out[vi * 3 + 1] = wsum > 0 ? acc[1] : bind[1];
+    out[vi * 3 + 2] = wsum > 0 ? acc[2] : bind[2];
+  }
+  return out;
+}
+// Möller–Trumbore, khong culling (2 mat). Tra t (khoang cach doc tia) hoac null.
+export function rayTriangleIntersect(ro, rd, a, b, c) {
+  const e1 = sub(b, a);
+  const e2 = sub(c, a);
+  const pvec = cross(rd, e2);
+  const det = dot(e1, pvec);
+  if (Math.abs(det) < 1e-12) return null;
+  const invDet = 1 / det;
+  const tvec = sub(ro, a);
+  const u = dot(tvec, pvec) * invDet;
+  if (u < 0 || u > 1) return null;
+  const qvec = cross(tvec, e1);
+  const v = dot(rd, qvec) * invDet;
+  if (v < 0 || u + v > 1) return null;
+  const t = dot(e2, qvec) * invDet;
+  return t >= 0 ? t : null;
+}
+// Raycast tren mang tam giac (positions Float32Array, index hoac null =
+// tam giac tuan tu). Tra {hit, point, distance, faceIndex, triangle}.
+export function raycastSkinnedTriangles(positions, index, rayOrigin, rayDirection) {
+  const ro = toVec3(rayOrigin);
+  const rdRaw = toVec3(rayDirection);
+  const rl = len(rdRaw);
+  if (rl < 1e-12) throw new Error('raycastSkinnedTriangles: rayDirection khong duoc bang 0');
+  const rd = [rdRaw[0] / rl, rdRaw[1] / rl, rdRaw[2] / rl];
+  const n = Math.floor(positions.length / 3);
+  const triCount = index ? Math.floor(index.length / 3) : Math.floor(n / 3);
+  const p = (i) => [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]];
+  let best = null;
+  for (let f = 0; f < triCount; f++) {
+    const ids = index ? [index[f * 3], index[f * 3 + 1], index[f * 3 + 2]] : [f * 3, f * 3 + 1, f * 3 + 2];
+    if (ids.some((v) => !Number.isInteger(v) || v < 0 || v >= n)) continue;
+    const t = rayTriangleIntersect(ro, rd, p(ids[0]), p(ids[1]), p(ids[2]));
+    if (t != null && (best === null || t < best.distance)) {
+      best = {
+        hit: true,
+        point: [ro[0] + rd[0] * t, ro[1] + rd[1] * t, ro[2] + rd[2] * t],
+        distance: t, faceIndex: f, triangle: ids,
+      };
+    }
+  }
+  return best ?? { hit: false, point: null, distance: null, faceIndex: null, triangle: null };
+}
+// Raycast len mesh DA SKIN CPU: tia world -> local (qua nghich dao
+// matrixWorld), test tam giac da skin, hit point doi lai world.
+// Tra {hit, point(world), distance, faceIndex, triangle, skinnedPositions}.
+export function raycastSkinnedMesh(mesh, rayOrigin, rayDirection) {
+  const skinned = computeSkinnedPositions(mesh);
+  const roW = toVec3(rayOrigin);
+  const rdW = toVec3(rayDirection);
+  const mw = mesh?.matrixWorld?.elements;
+  let ro = roW;
+  let rd = rdW;
+  let toWorld = null;
+  if (mw && mw.length === 16) {
+    let identity = true;
+    for (let i = 0; i < 16; i++) {
+      if (Math.abs(mw[i] - (i % 5 === 0 ? 1 : 0)) > 1e-9) { identity = false; break; }
+    }
+    if (!identity) {
+      const inv = invertMat4ColumnMajor([...mw]);
+      if (!inv) throw new Error('raycastSkinnedMesh: matrixWorld khong nghich dao duoc');
+      ro = transformPointMat4(inv, roW);
+      const rdL = transformDirMat4(inv, rdW);
+      const l = len(rdL);
+      if (l < 1e-12) throw new Error('raycastSkinnedMesh: rayDirection suy bien sau doi he local');
+      rd = [rdL[0] / l, rdL[1] / l, rdL[2] / l];
+      toWorld = (p) => transformPointMat4([...mw], p);
+    }
+  }
+  const index = mesh.geometry.index?.array ?? null;
+  const r = raycastSkinnedTriangles(skinned, index, ro, rd);
+  if (!r.hit) return { ...r, skinnedPositions: skinned };
+  return { ...r, point: toWorld ? toWorld(r.point) : r.point, skinnedPositions: skinned };
+}
+// Ve 1 dab len mesh DA SKIN theo TIA (ray origin + direction): raycast
+// CPU-skinned roi ve bang vi tri da skin (paintWeightsAtPoint + skinnedPositions).
+export function paintWeightsAtRaySkinned(mesh, rayOrigin, rayDirection, boneName, opts = {}) {
+  const hit = raycastSkinnedMesh(mesh, rayOrigin, rayDirection);
+  if (!hit.hit) return { hit: false, point: null, painted: [], affected: 0, cpuSkinned: true };
+  const res = paintWeightsAtPoint(mesh, hit.point, boneName, { ...opts, skinnedPositions: hit.skinnedPositions });
+  return {
+    hit: true, point: res.hitPoint, faceIndex: hit.faceIndex ?? null,
+    distance: hit.distance ?? null, painted: res.painted, affected: res.affected,
+    boneIndex: res.boneIndex, cpuSkinned: true,
   };
 }
 
@@ -685,11 +884,22 @@ export function createWeightBrushSession(mesh, boneName, opts = {}) {
     move(raycaster, pointer, camera, pressure = 1) {
       if (!active) return { hit: false, painted: [], affected: 0, skipped: 'not-active' };
       raycaster.setFromCamera(pointer, camera);
-      const hs = raycaster.intersectObject(mesh, false);
-      if (!Array.isArray(hs) || hs.length === 0 || !hs[0].point) {
+      // RIGA 2.3: cpuSkinning=true → raycast lên vị trí vertex ĐÃ skin bằng CPU
+      // (raycastSkinnedMesh), vì Raycaster của three chỉ thấy bind-pose nên
+      // mesh đang pose sẽ trượt hoặc trúng sai vertex. Mặc định false giữ
+      // hành vi cũ (bind-pose raycast nhanh hơn).
+      let hitPoint = null;
+      if (currentOpts.cpuSkinning) {
+        const rs = raycastSkinnedMesh(mesh, raycaster.ray.origin, raycaster.ray.direction);
+        if (rs?.hit && rs.point) hitPoint = toVec3(rs.point);
+      } else {
+        const hs = raycaster.intersectObject(mesh, false);
+        if (Array.isArray(hs) && hs.length > 0 && hs[0].point) hitPoint = toVec3(hs[0].point);
+      }
+      if (!hitPoint) {
         return { hit: false, painted: [], affected: 0 };
       }
-      let pt = toVec3(hs[0].point);
+      let pt = hitPoint;
       if (currentOpts.stabilization > 0) {
         if (!smoothed) smoothed = [...pt];
         else smoothed = smoothed.map((v, k) => v + (pt[k] - v) * alpha());
