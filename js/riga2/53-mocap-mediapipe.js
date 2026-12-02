@@ -688,22 +688,83 @@ export function exportMocapClip(clip, { format = 'json' } = {}) {
 
 // ---------------------------------------------------------------------------
 // 7. Session chạy thật ở trình duyệt (<video> + landmarker đã nạp)
+//
+// RIGA 2.4 (mục 1958 — mobile): session cũ chỉ có stop()/getFrames() và
+// onFrame(n) mỗi 30 frame — trên điện thoại: bấm không thấy phản hồi ngay,
+// không có % tiến trình, không hủy được, lỗi chỉ hiện qua onFrame(null,n,e)
+// mà caller cũ bỏ qua, video pause thì loop rAF chết im lặng.
+// Bản mở rộng (GIỮ nguyên chữ ký + hành vi cũ: onFrame vẫn gọi như trước,
+// stop() vẫn trả {frames}, getFrames() vẫn trả mảng frame):
+//   - opts mới (tùy chọn): onProgress, onError, onDone, totalFrames, heightM.
+//   - onProgress({frame,total,percent,step,label,elapsedMs}) mỗi frame mẫu.
+//   - cancel(reason) thật: dừng rAF + pause video + resolve promise, dọn state.
+//   - promise: resolve {status:'done'|'cancelled'|'error', frames, error?}
+//     khi video chạy hết / bị hủy / lỗi (kể cả lỗi <video>).
+//   - getState(): {status, frames, total, percent, step, elapsedMs, error}.
+//   - loop rAF sống suốt khi status==='running' (video pause cũng không chết;
+//     lúc pause thì progress báo step 'paused' để panel hiện rõ).
 // ---------------------------------------------------------------------------
-export function createVideoMocapSession({ video, landmarker, onFrame = null, sampleFps = 30 } = {}) {
+export function createVideoMocapSession({ video, landmarker, onFrame = null, sampleFps = 30, onProgress = null, onError = null, onDone = null, totalFrames = null, heightM = 1.7 } = {}) {
   if (!hasBrowser()) {
     return { available: false, reason: 'Session video mocap cần trình duyệt (video + requestAnimationFrame).' };
   }
   if (!video || typeof video !== 'object' || !landmarker || typeof landmarker.detectForVideo !== 'function') {
     return { available: false, reason: 'Cần {video: <video>, landmarker: kết quả loadPoseLandmarker()}.' };
   }
+  const total = totalFrames > 0 ? Math.floor(totalFrames) : null;
+  const startedAt = Date.now();
+  let status = 'running'; // running | done | cancelled | error
+  let error = null;
   let stopped = false;
   let lastVideoTime = -1;
   const jointFrames = [];
   let rafId = 0;
   const minIntervalMs = 1000 / sampleFps;
   let lastSampleMs = 0;
+  let lastPausedEmitMs = 0;
+  let resolvePromise = null;
+  const promise = new Promise((resolve) => { resolvePromise = resolve; });
+  const emitProgress = (step = 'detecting') => {
+    if (typeof onProgress !== 'function') return;
+    const p = sessionProgress(jointFrames.length, total);
+    try {
+      onProgress({ frame: jointFrames.length, total: p.total, percent: p.percent,
+        step, label: p.label, elapsedMs: Date.now() - startedAt });
+    } catch { /* callback của caller lỗi thì không làm chết session */ }
+  };
+  const finish = (nextStatus, err = null) => {
+    if (status !== 'running') return { status, frames: jointFrames.length };
+    status = nextStatus;
+    stopped = true;
+    error = err;
+    if (rafId) { try { cancelAnimationFrame(rafId); } catch { /* noop */ } rafId = 0; }
+    if (typeof video.removeEventListener === 'function') {
+      video.removeEventListener('ended', onVideoEnded);
+      video.removeEventListener('error', onVideoError);
+    }
+    const result = { status, frames: jointFrames, error };
+    if (nextStatus === 'error') {
+      if (typeof onFrame === 'function') { try { onFrame(null, jointFrames.length, err); } catch { /* noop */ } }
+      if (typeof onError === 'function') { try { onError(err, jointFrames.length); } catch { /* noop */ } }
+    }
+    if (nextStatus === 'done' && typeof onDone === 'function') {
+      try { onDone(jointFrames); } catch { /* noop */ }
+    }
+    if (resolvePromise) resolvePromise(result);
+    return { status, frames: jointFrames.length };
+  };
+  const onVideoEnded = () => finish('done');
+  const onVideoError = () => {
+    const e = video.error;
+    finish('error', new Error(e?.message ? `Video lỗi phát lại: ${e.message}` : 'Video lỗi phát lại (video.error) — file có thể hỏng hoặc codec không hỗ trợ.'));
+  };
+  if (typeof video.addEventListener === 'function') {
+    video.addEventListener('ended', onVideoEnded);
+    video.addEventListener('error', onVideoError);
+  }
   const loop = (nowMs) => {
-    if (stopped) return;
+    if (stopped || status !== 'running') return;
+    if (video.ended) { finish('done'); return; }
     if (video.readyState >= 2 && video.currentTime !== lastVideoTime && nowMs - lastSampleMs >= minIntervalMs) {
       lastVideoTime = video.currentTime;
       lastSampleMs = nowMs;
@@ -711,26 +772,332 @@ export function createVideoMocapSession({ video, landmarker, onFrame = null, sam
         const res = landmarker.detectForVideo(video, nowMs);
         const lm = res?.landmarks?.[0];
         if (lm) {
-          const mapped = landmarksToJoints(lm, { heightM: 1.7 });
+          const mapped = landmarksToJoints(lm, { heightM });
           if (mapped.available) {
             const frame = { time: +video.currentTime.toFixed(4), joints: mapped.joints, confidences: mapped.confidences };
             jointFrames.push(frame);
             if (typeof onFrame === 'function') onFrame(frame, jointFrames.length);
           }
         }
+        emitProgress(video.paused ? 'paused' : 'detecting');
       } catch (e) {
-        stopped = true;
-        if (typeof onFrame === 'function') onFrame(null, jointFrames.length, e);
+        finish('error', e instanceof Error ? e : new Error(String(e)));
         return;
       }
+    } else if (video.paused && !video.ended) {
+      // Video tạm dừng (vd user bấm pause, điện thoại khóa màn hình):
+      // báo 1 lần / 500 ms để panel hiện rõ, không spam callback 60 lần/s.
+      if (nowMs - lastPausedEmitMs >= 500) { lastPausedEmitMs = nowMs; emitProgress('paused'); }
     }
-    if (!video.paused && !video.ended) rafId = requestAnimationFrame(loop);
+    // Giữ loop sống suốt phiên (kể cả video pause) — chỉ dừng khi done/cancel/error.
+    rafId = requestAnimationFrame(loop);
   };
   rafId = requestAnimationFrame(loop);
   return { available: true, source: SOURCE,
-    stop: () => { stopped = true; cancelAnimationFrame(rafId); return { frames: jointFrames.length }; },
+    stop: () => { // compat cũ: dừng + trả {frames}; nay còn pause video + settle promise.
+      const r = finish('cancelled');
+      try { video.pause?.(); } catch { /* noop */ }
+      return { frames: r.frames };
+    },
+    cancel: (reason = 'Đã hủy phiên mocap.') => {
+      const r = finish('cancelled');
+      try { video.pause?.(); } catch { /* noop */ }
+      return { status: 'cancelled', frames: r.frames, reason };
+    },
     getFrames: () => jointFrames,
-    note: 'Session chạy trên <video> thật; dừng bằng stop() rồi đưa frames qua recoverMissingJoints -> jointFramesToClip.' };
+    getState: () => {
+      const p = sessionProgress(jointFrames.length, total);
+      return { status, frames: jointFrames.length, total: p.total, percent: p.percent,
+        step: status === 'running' ? (video.paused ? 'paused' : 'detecting') : status,
+        elapsedMs: Date.now() - startedAt, error: error ? String(error?.message ?? error) : null };
+    },
+    promise,
+    note: 'Session chạy trên <video> thật; dừng bằng cancel() (hoặc stop() cũ) rồi đưa frames qua buildClipFromFrames() — hoặc dùng runVideoMocapSession() để chạy trọn gói video→clip có tiến trình % + hủy + lỗi rõ.' };
+}
+
+// ---------------------------------------------------------------------------
+// 8. Mobile session controller (RIGA 2.4, mục 1958) — chạy trọn gói
+// video (file quay bằng điện thoại) -> clip, cho panel hiển thị trực tiếp.
+// Toàn bộ là hàm thuần / node-safe trừ phần cần <video> + CDN (trả
+// available:false rõ ràng trong node). Integrator (Rigapro.html) chỉ cần:
+//   const run = await runVideoMocapSession({ file, profile, onStatus });
+//   // onStatus(state) -> ghi state.text vào panel (CHỮ, không chỉ toast);
+//   // nút Hủy gọi run.cancel(); kết quả: await run.promise.
+// Không dùng camera bắt buộc: nguồn duy nhất là file video user chọn.
+// ---------------------------------------------------------------------------
+export const MOCAP_SESSION_STEPS = Object.freeze({
+  validating: 'Đang kiểm tra file video…',
+  'loading-model': 'Đang nạp MediaPipe PoseLandmarker (CDN)…',
+  'warming-up': 'Đang khởi động model (lần detect đầu có thể lâu trên máy yếu)…',
+  'reading-video': 'Đang đọc video…',
+  detecting: 'Đang detect pose…',
+  paused: 'Video đang tạm dừng — bấm Play trên video để tiếp tục.',
+  'building-clip': 'Đang dựng clip từ frame…',
+  done: 'Xong.',
+  cancelled: 'Đã hủy phiên mocap.',
+  error: 'Lỗi.',
+});
+// Tiến trình thuần: framesDone/totalFrames -> {percent, label}.
+// totalFrames null (chưa biết duration) -> percent null, label chỉ đếm frame.
+export function sessionProgress(framesDone, totalFrames) {
+  const done = Math.max(0, Math.floor(framesDone) || 0);
+  const total = totalFrames > 0 ? Math.floor(totalFrames) : null;
+  const percent = total ? Math.min(100, Math.round((done / total) * 100)) : null;
+  return { done, total, percent,
+    label: total
+      ? `Đang đọc frame ${done}/${total} (${percent}%)`
+      : `Đã đọc ${done} frame`,
+  };
+}
+// Câu chữ panel cho 1 trạng thái session: {step, framesDone, totalFrames,
+// fileName, clipName, error, reason} -> chuỗi tiếng Việt hiển thị TRÊN PANEL
+// (không chỉ toast — toast biến mất, chữ panel ở lại để user đọc).
+export function formatSessionStatus(state = {}) {
+  const step = state.step ?? 'detecting';
+  const base = MOCAP_SESSION_STEPS[step] ?? step;
+  const name = state.fileName ? ` "${state.fileName}"` : '';
+  if (step === 'detecting' || step === 'paused') {
+    const p = sessionProgress(state.framesDone ?? 0, state.totalFrames ?? null);
+    return `${base}${name} — ${p.label}.`;
+  }
+  if (step === 'done') {
+    return `Xong${name}: ${state.framesDone ?? 0} frame bắt được → clip "${state.clipName ?? 'MocapVideo'}" đã thêm vào clip list — chọn để phát, hoặc tải file .mocap.json để lưu.`;
+  }
+  if (step === 'cancelled') {
+    return `Đã hủy phiên mocap${name} sau ${state.framesDone ?? 0} frame — không lưu clip, có thể bấm lại nút Video để chạy phiên mới.`;
+  }
+  if (step === 'error') {
+    return `Lỗi mocap${name}: ${state.error ?? state.reason ?? 'không rõ nguyên nhân'} — thử lại hoặc chọn video khác.`;
+  }
+  return `${base}${name}`;
+}
+// Kiểm file video cho mocap trên điện thoại: chỉ .mp4/.webm.
+// .mov (iPhone quay ở "Hiệu quả cao") bị từ chối CÓ HƯỚNG DẪN SỬA,
+// không im lặng, không để user chờ nạp model rồi mới lỗi.
+export function validateVideoFileForMocap(fileInfo) {
+  if (!fileInfo || typeof fileInfo !== 'object' || !fileInfo.name) {
+    return { available: false, reason: 'Chưa chọn file video — bấm nút Video rồi chọn 1 video .mp4 trong máy.' };
+  }
+  const meta = parseVideoFile(fileInfo);
+  if (!meta.supported) {
+    const isMov = meta.ext === 'mov';
+    return { available: false, ...meta,
+      reason: isMov
+        ? 'File .mov không chạy được trên web (iPhone quay ở chế độ "Hiệu quả cao" sẽ ra .mov). Cách sửa: trên iPhone vào Cài đặt → Camera → Định dạng → chọn "Tương thích nhất" rồi quay lại, hoặc chuyển file sang .mp4 rồi chọn lại.'
+        : `Định dạng .${meta.ext || '?'} không hỗ trợ — chỉ nhận video .mp4 hoặc .webm. Hãy chọn lại file .mp4.`,
+    };
+  }
+  const warnings = [];
+  const sizeMB = meta.size ? meta.size / 1048576 : null;
+  if (sizeMB != null && sizeMB > 100) {
+    warnings.push(`File lớn (${sizeMB.toFixed(0)} MB) — điện thoại có thể xử lý chậm; nên quay clip ngắn (< 30 s).`);
+  }
+  if (meta.duration != null && meta.duration > 60) {
+    warnings.push(`Video dài (${meta.duration.toFixed(0)} s) — chỉ lấy tối đa 900 frame đầu (~30 s ở 30 fps).`);
+  }
+  return { available: true, ...meta, warnings,
+    note: 'File hợp lệ (.mp4/.webm). Pose detection chạy local trên máy, không gửi video đi đâu.' };
+}
+// Frame pose -> clip + file JSON xuất được, 1 lần gọi (đường lưu kết quả).
+// Trả {available, clip, export, framesUsed, recoveredJoints, ...} hoặc
+// {available:false, reason} — KHÔNG throw, để panel hiện lý do.
+export function buildClipFromFrames(frames, profile, { name = 'MocapVideo', fps = 30 } = {}) {
+  if (!Array.isArray(frames) || frames.length < 2) {
+    return { available: false,
+      reason: `Cần ít nhất 2 frame pose, nhận được ${frames?.length ?? 0} — video không bắt được pose nào (không thấy người trong video, video quá ngắn, hoặc model chưa nạp xong).` };
+  }
+  if (!profile || !Array.isArray(profile.bones)) {
+    return { available: false, reason: 'Cần profile rig (bones[]) để dựng clip.' };
+  }
+  const rec = recoverMissingJoints(frames);
+  try {
+    const { clip, skippedBones, travelM } = jointFramesToClip(rec.frames, profile, { fps, name });
+    const exp = exportMocapClip(clip, { format: 'json' });
+    return { available: true, clip, export: exp,
+      framesCaptured: frames.length, framesUsed: rec.frames.length,
+      recoveredJoints: rec.recoveredJoints, unrecoverable: rec.unrecoverable,
+      skippedBones, travelM,
+      note: 'Clip đã dựng xong — thêm vào clip list để phát, hoặc tải file .mocap.json để lưu.' };
+  } catch (e) {
+    return { available: false, reason: `Không dựng được clip từ frame: ${e?.message ?? String(e)}` };
+  }
+}
+
+// Chỉ 1 phiên mocap chạy cùng lúc (chống bấm đúp trên điện thoại).
+let activeMocapSession = null;
+export function getActiveMocapSession() { return activeMocapSession; }
+
+/**
+ * runVideoMocapSession({file, landmarker?, loadLandmarker?, profile, video?,
+ *   onStatus?, sampleFps?, heightM?, name?})
+ * Chạy trọn gói video->clip cho panel mobile:
+ *   1. validate file (thuần — lỗi file trả ngay, kể cả trong node).
+ *   2. tạo <video> (muted + playsInline, phát NGAY trong gesture bấm nút
+ *      để iOS/Android không chặn autoplay; model nạp song song).
+ *   3. nạp PoseLandmarker (qua loadLandmarker đã truyền hoặc loadPoseLandmarker()).
+ *   4. session detect từng frame, onStatus báo % + tên bước liên tục.
+ *   5. video hết -> buildClipFromFrames -> onStatus done kèm clip + export JSON.
+ * Trả {available:true, controller, promise, cancel, getState} — promise
+ * resolve {available, status:'done'|'cancelled'|'error', clip?, export?, reason?}.
+ * Hủy: controller.cancel() — pause video, revoke object URL, dọn state,
+ * promise resolve {status:'cancelled'} (không throw, không treo).
+ * Lỗi: mọi lỗi trả về qua onStatus({step:'error'}) + promise (không im lặng,
+ * không chỉ toast). File .mov / không phải video / CDN chặn / video hỏng
+ * đều có câu chữ riêng.
+ */
+export async function runVideoMocapSession({ file, landmarker = null, loadLandmarker = null, profile, video = null, onStatus = null, sampleFps = 30, heightM = 1.7, name = 'MocapVideo' } = {}) {
+  const emit = (state) => {
+    if (typeof onStatus !== 'function') return;
+    try { onStatus({ ...state, text: formatSessionStatus(state) }); } catch { /* noop */ }
+  };
+  // 1. Validate file TRƯỚC mọi thứ (thuần — node cũng kiểm được lỗi file).
+  const check = validateVideoFileForMocap(file);
+  if (!check.available) {
+    const st = { step: 'error', fileName: file?.name ?? null, error: check.reason };
+    emit(st);
+    return { available: false, reason: check.reason, controller: null };
+  }
+  if (!hasBrowser()) {
+    const reason = 'Session video mocap cần trình duyệt (video + requestAnimationFrame).';
+    emit({ step: 'error', fileName: file?.name ?? null, error: reason });
+    return { available: false, reason, controller: null };
+  }
+  if (activeMocapSession) {
+    const reason = 'Đang chạy 1 phiên mocap — bấm Hủy trước khi bắt đầu phiên mới.';
+    emit({ step: 'error', fileName: file?.name ?? null, error: reason });
+    return { available: false, reason, controller: null };
+  }
+  if (!profile || !Array.isArray(profile.bones)) {
+    const reason = 'Cần profile rig (bones[]) để dựng clip — chưa có rig nào được nạp.';
+    emit({ step: 'error', fileName: file?.name ?? null, error: reason });
+    return { available: false, reason, controller: null };
+  }
+  const fileName = file.name;
+  emit({ step: 'validating', fileName });
+  // 2. Tạo <video> + object URL; phát NGAY (giữ gesture bấm nút cho mobile).
+  const url = URL.createObjectURL(file);
+  const vid = video ?? document.createElement('video');
+  vid.src = url; vid.muted = true; vid.playsInline = true; vid.preload = 'auto';
+  let settled = false;
+  const cleanup = () => {
+    try { vid.pause?.(); } catch { /* noop */ }
+    try { URL.revokeObjectURL(url); } catch { /* noop */ }
+  };
+  const fail = (reason) => {
+    if (settled) return { available: false, reason, controller: null };
+    settled = true;
+    cleanup();
+    emit({ step: 'error', fileName, error: reason });
+    return { available: false, reason, controller: null };
+  };
+  // Phát ngay; nếu bị chặn thì báo rõ (không chờ model nạp xong mới lỗi).
+  let playErr = null;
+  try { await vid.play(); } catch (e) { playErr = e; }
+  if (playErr) {
+    return fail('Video không phát được (trình duyệt chặn autoplay) — thử bấm lại nút Video; nếu vẫn lỗi, mở video trong ứng dụng Photos xem có phát được không.');
+  }
+  // 3. Nạp model (song song với video đang phát; frame trước khi model xong bị bỏ qua).
+  emit({ step: 'loading-model', fileName });
+  let lm = landmarker;
+  if (!lm) {
+    const loader = typeof loadLandmarker === 'function' ? loadLandmarker : loadPoseLandmarker;
+    let loaded;
+    try { loaded = await loader(); } catch (e) { loaded = { available: false, reason: String(e?.message ?? e) }; }
+    if (!loaded?.available) {
+      return fail(`Không nạp được PoseLandmarker: ${loaded?.reason ?? 'CDN chặn/offline'} — video mocap cần mạng tới CDN MediaPipe (jsdelivr + storage.googleapis.com).`);
+    }
+    lm = loaded.landmarker;
+  }
+  // Video có thể đã chạy hết trong lúc chờ model: quay lại đầu rồi phát lại.
+  if (vid.ended) {
+    try { vid.currentTime = 0; await vid.play(); } catch {
+      return fail('Video đã chạy hết trước khi model nạp xong và không phát lại được — bấm lại nút Video để chạy lại từ đầu.');
+    }
+  }
+  // 3b. Warm-up landmarker TRƯỚC khi session bắt đầu (SỬA 2.4 — probe thật):
+  // lần detectForVideo đầu tiên (delegate GPU) có thể tốn vài chục giây trên
+  // máy yếu — đo thật trên VM: detect đầu 33,7 s, video chỉ 10 s. Nếu để
+  // session chạy ngay, video phát hết trong lúc chờ detect đầu, session chỉ
+  // thu được 1 frame. Warm-up khi video đang pause ở frame đầu (bỏ kết quả),
+  // rồi mới phát + tạo session; các lần detect sau chỉ ~0,15–2 s.
+  emit({ step: 'warming-up', fileName });
+  try {
+    vid.pause();
+    if (vid.currentTime > 0.1) vid.currentTime = 0;
+    await new Promise((resolve) => {
+      if (vid.readyState >= 2) return resolve();
+      const to = setTimeout(resolve, 3000);
+      if (typeof vid.addEventListener === 'function') vid.addEventListener('seeked', () => { clearTimeout(to); resolve(); }, { once: true });
+      else setTimeout(resolve, 500);
+    });
+    if (vid.readyState >= 2) {
+      try { lm.detectForVideo(vid, performance.now()); } catch { /* warm-up lỗi: session sẽ báo lỗi thật */ }
+    }
+    await vid.play();
+  } catch { /* warm-up thất bại: cứ chạy session như cũ */ }
+  // 4. Đợi metadata để biết tổng frame (timeout 10 s, không treo im).
+  emit({ step: 'reading-video', fileName });
+  const duration = await new Promise((resolve) => {
+    if (vid.duration > 0 && Number.isFinite(vid.duration)) return resolve(vid.duration);
+    let done = false;
+    const to = setTimeout(() => { if (!done) { done = true; resolve(vid.duration > 0 ? vid.duration : null); } }, 10000);
+    const onMeta = () => { if (done) return; done = true; clearTimeout(to); resolve(vid.duration); };
+    if (typeof vid.addEventListener === 'function') vid.addEventListener('loadedmetadata', onMeta, { once: true });
+    else vid.onloadedmetadata = onMeta;
+  });
+  const totalFrames = duration > 0 ? Math.min(Math.floor(duration * sampleFps), 900) : null;
+  if (vid.error) {
+    return fail('Video lỗi phát lại — file có thể hỏng hoặc codec không hỗ trợ trên trình duyệt này.');
+  }
+  // 5. Session detect + build clip khi xong.
+  const session = createVideoMocapSession({ video: vid, landmarker: lm, sampleFps, heightM, totalFrames,
+    onProgress: (p) => emit({ step: p.step === 'paused' ? 'paused' : 'detecting', fileName, framesDone: p.frame, totalFrames: p.total }),
+    onError: (e) => emit({ step: 'error', fileName, error: e?.message ?? String(e) }),
+  });
+  if (!session?.available) {
+    return fail(`Không tạo được session mocap: ${session?.reason ?? 'không rõ nguyên nhân'}`);
+  }
+  const controller = {
+    cancel: (reason = 'Đã hủy phiên mocap.') => {
+      const r = session.cancel(reason);
+      return { status: 'cancelled', frames: r.frames, reason };
+    },
+    getState: () => session.getState(),
+    promise: null,
+  };
+  controller.promise = (async () => {
+    try {
+      const res = await session.promise;
+      if (res.status === 'cancelled') {
+        emit({ step: 'cancelled', fileName, framesDone: res.frames.length });
+        return { available: false, status: 'cancelled', frames: res.frames.length,
+          reason: 'Đã hủy phiên mocap — không lưu clip.' };
+      }
+      if (res.status === 'error') {
+        const reason = res.error?.message ?? String(res.error ?? 'lỗi không rõ');
+        emit({ step: 'error', fileName, error: reason });
+        return { available: false, status: 'error', reason };
+      }
+      emit({ step: 'building-clip', fileName, framesDone: res.frames.length, totalFrames });
+      const built = buildClipFromFrames(res.frames, profile, { name, fps: sampleFps });
+      if (!built.available) {
+        emit({ step: 'error', fileName, error: built.reason });
+        return { available: false, status: 'error', reason: built.reason };
+      }
+      emit({ step: 'done', fileName, framesDone: res.frames.length, totalFrames, percent: 100,
+        clipName: built.clip.name, recoveredJoints: built.recoveredJoints });
+      return { available: true, status: 'done', clip: built.clip, export: built.export,
+        frames: res.frames.length, framesUsed: built.framesUsed,
+        recoveredJoints: built.recoveredJoints, unrecoverable: built.unrecoverable,
+        travelM: built.travelM };
+    } finally {
+      cleanup();
+      if (activeMocapSession === controller) activeMocapSession = null;
+    }
+  })();
+  activeMocapSession = controller;
+  return { available: true, controller, promise: controller.promise,
+    cancel: controller.cancel, getState: controller.getState };
 }
 
 export function mocapMediapipeStatus() {

@@ -280,12 +280,30 @@ function landmarkPos(landmarks, name) {
   return Array.isArray(e) ? e : e.pos;
 }
 
-/**
- * suggestBonePositions(profile, landmarks) => {boneName: [x,y,z]}
- * landmarks: ket qua cua measureLandmarks() hoac dict {name: {pos} | [x,y,z]}.
- * Xuong nao khong co landmark thi lay profile.pos, scale theo ti le
- * chieu cao do duoc / profile.heightM (neu biet chieu cao do).
- */
+// --- Do bbox tu vertex that (them o RIGA 2.4, muc 198) ----------------------
+// Tinh {min, max, vertexCount} tu mang vertex [x0,y0,z0, x1,y1,z1, ...]
+// (Float32Array hoac Array so) de nap vao measureLandmarks() khi khong co
+// bbox san. CHI THEM HAM MOI — khong doi chu ky / hanh vi cua ham cu nao.
+// Module 72 dung ham nay de lay bbox truoc khi do chi tiet tu vertex.
+export function boundsFromVertices(positions) {
+  const n = Math.floor((positions ? positions.length : 0) / 3);
+  if (!positions || positions.length < 3 || n < 1) {
+    throw new Error('boundsFromVertices: can it nhat 1 vertex (3 so)');
+  }
+  const mn = [Infinity, Infinity, Infinity];
+  const mx = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 3; k++) {
+      const v = positions[i * 3 + k];
+      if (!Number.isFinite(v)) throw new Error('boundsFromVertices: vertex chua so khong hop le (NaN/Infinity)');
+      if (v < mn[k]) mn[k] = v;
+      if (v > mx[k]) mx[k] = v;
+    }
+  }
+  if (mx[1] <= mn[1]) throw new Error('boundsFromVertices: chieu cao mesh phai > 0');
+  return { min: mn, max: mx, vertexCount: n };
+}
+
 export function suggestBonePositions(profile, landmarks) {
   if (!profile || !Array.isArray(profile.bones)) {
     throw new Error('suggestBonePositions: profile can co bones[]');

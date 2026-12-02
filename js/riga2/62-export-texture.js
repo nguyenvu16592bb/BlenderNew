@@ -557,6 +557,20 @@ export function textureCompressionReport() {
     basisKtx2: { available: false, reason: 'Encoder Basis/KTX2 cần wasm encoder + transcode, không có sẵn offline trên web thuần — không giả vờ nén được KTX2.' },
     functions: ['compressTextureData', 'compressTextureInBrowser', 'downscalePixels'] };
 }
+// RIGA 2.4 (mục 2040) — CHỈ THÊM hàm mới, không đổi hàm/chữ ký cũ ở trên:
+// báo cáo texture với trạng thái Basis/KTX2 THẬT từ module 71. `status` là object
+// trả bởi basisKtx2Available() (js/riga2/71-basis-ktx2.js); không đưa status thì
+// trả đúng báo cáo cũ (basisKtx2.available=false như trước 2.4).
+export function textureCompressionReportWithBasis71(status) {
+  const base = textureCompressionReport();
+  if (!status || typeof status !== 'object') return base;
+  base.basisKtx2 = status.available
+    ? { available: true, engine: status.engine ?? 'ktx2-encoder', version: status.version ?? null,
+        via: 'Basis Universal WASM (module 71)', source: status.source ?? null }
+    : { available: false, reason: status.reason ?? 'Encoder Basis/KTX2 chưa nạp (module 71).' };
+  base.functions = [...base.functions, 'encodeKtx2', 'encodeBasis', 'decodeKtx2RoundTrip'];
+  return base;
+}
 
 // ===========================================================================
 // 2051-2060 — Engine pipeline packs THẬT: mỗi engine 1 bộ file có nội dung

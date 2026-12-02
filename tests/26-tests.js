@@ -728,6 +728,549 @@ export const MODULE_SPECS = [
       },
     ],
   },
+  // ---- RIGA 2.4 (pha IK/FK mo rong, ngoai 2.060): 76–79 ----
+  // Test day du (65 check) o tests/test-76-ik-solvers.mjs,
+  // test-77-fk.mjs, test-78-79-match-measure.mjs; day chi la smoke test
+  // de harness chung bat duoc neu module 76–79 hong khi nap.
+  {
+    num: 76, label: '76-ik-solvers', tests: [
+      {
+        name: '76: 9 solver id + CCD target trong tam err < 1mm, 9 vong',
+        run(mod) {
+          assert.deepEqual(mod.SOLVER_IDS_76, [
+            'ccd-limited', 'fabrik-twist-limited', 'jacobian-dls', 'three-bone',
+            'full-body', 'finger-chain-3', 'spline-2target', 'lookat-chain', 'balance-root',
+          ]);
+          const arm = [[-0.23, 1.41, 0], [-0.53, 1.41, 0], [-0.81, 1.41, 0], [-0.99, 1.41, 0]];
+          const r = mod.solveCcdLimited(arm, [-0.5, 1.1, 0.3], [0.30, 0.28, 0.18]);
+          assert.equal(r.converged, true, 'CCD phai converge');
+          assert.ok(r.errorMm < 1, `CCD err ${r.errorMm}mm phai < 1mm`);
+          assert.equal(r.iterations, 9, 'CCD phai dung 9 vong');
+        },
+      },
+      {
+        name: '76: DLS target sau lung ket cuc tieu (err > 100mm) — three-bone cuu duoc err < 0.01mm',
+        run(mod) {
+          const arm = [[-0.23, 1.41, 0], [-0.53, 1.41, 0], [-0.81, 1.41, 0], [-0.99, 1.41, 0]];
+          const lens = [0.30, 0.28, 0.18];
+          const d = mod.solveJacobianDls(arm, [0.5, 1.41, 0], lens);
+          assert.equal(d.converged, false, 'DLS sau lung phai ket cuc tieu');
+          assert.ok(d.errorMm > 100, `DLS err ${d.errorMm}mm phai lon`);
+          const t = mod.solveThreeBone(arm[0], [0.5, 1.41, 0], [-0.6, 1.1, -0.4], lens);
+          assert.equal(t.reachable, true, 'three-bone sau lung phai toi duoc');
+          assert.ok(t.errorMm < 0.01, `three-bone err ${t.errorMm}mm phai ~0`);
+        },
+      },
+    ],
+  },
+  {
+    num: 77, label: '77-fk-extended', tests: [
+      {
+        name: '77: pose layer add w=1 (-60 + -30 = -90) + mirror chon loc sang R (+60)',
+        run(mod) {
+          const base = { upperArm_L: { rotDeg: [0, 0, -60] }, lowerArm_L: { rotDeg: [0, 0, -40] }, upperArm_R: { rotDeg: [0, 0, 30] } };
+          const layer = mod.createPoseLayer('Raise', { upperArm_L: { rotDeg: [0, 0, -30] } }, { weight: 1 });
+          const r1 = mod.applyPoseLayers(base, [layer]);
+          assert.equal(r1.pose.upperArm_L.rotDeg[2], -90, 'layer w=1 phai cong du -90 do');
+          const r2 = mod.mirrorFkPoseSelective(base, ['upperArm_L']);
+          assert.deepEqual(r2.pose.upperArm_R.rotDeg, [0, 0, 60], 'mirror L -60 phai ra R +60');
+          assert.deepEqual(r2.pose.upperArm_L.rotDeg, [0, 0, -60], 'xuong goc giu nguyen khi mirror chon loc');
+        },
+      },
+      {
+        name: '77: bake 3 frame -> clip 3 frame, loopClosed (dau = cuoi)',
+        run(mod) {
+          const base = { upperArm_L: { rotDeg: [0, 0, -60] }, hips: { rotDeg: [0, 0, 0], pos: [0, 0.92, 0] } };
+          const frames = [
+            { time: 0, pose: base },
+            { time: 0.1, pose: { ...base, upperArm_L: { rotDeg: [0, 0, -75] } } },
+            { time: 0.2, pose: base },
+          ];
+          const r = mod.bakeFkPosesToClip(frames, { name: 'Swing', fps: 30 });
+          assert.equal(r.frames, 3, 'bake phai ra 3 frame');
+          assert.equal(r.loopClosed, true, 'dau = cuoi thi loopClosed');
+          assert.equal(r.loopErrorDeg, 0, 'loopError phai 0 do');
+        },
+      },
+    ],
+  },
+  {
+    num: 78, label: '78-ikfk-match', tests: [
+      {
+        name: '78: blend per-joint w=0.5 -> -45 do (giua FK 0 va IK -90)',
+        run(mod) {
+          const fk = { upperArm_L: { rotDeg: [0, 0, 0] }, lowerArm_L: { rotDeg: [0, 0, 0] } };
+          const ik = { upperArm_L: { rotDeg: [0, 0, -90] }, lowerArm_L: { rotDeg: [0, 0, -40] } };
+          const r = mod.blendIkFkPerJoint(fk, ik, { upperArm_L: 0.5, lowerArm_L: 1 });
+          assert.equal(r.pose.upperArm_L.rotDeg[2], -45, 'w=0.5 phai ra -45 do');
+          assert.equal(r.pose.lowerArm_L.rotDeg[2], -40, 'w=1 phai lay het IK');
+        },
+      },
+      {
+        name: '78: auto-switch fk + target xa -> IK; ik + target sat -> FK (hysteresis)',
+        async run(mod) {
+          const { PROFILE: HUMAN } = await import('../js/riga2/03-profiles-human.js');
+          const { normalizeChainSpec, createIkState } = await import('../js/riga2/68-ikfk-global.js');
+          const chains = Object.entries(HUMAN.ikChains).map(([name, c]) => normalizeChainSpec(HUMAN, { name, ...c }));
+          const armL = chains.find((c) => c.name === 'arm_L');
+          const r1 = mod.autoSwitchByDistance(HUMAN, {}, createIkState(chains), armL, { currentMode: 'fk', targetPos: [-0.5, 1.1, 0.3] });
+          assert.equal(r1.mode, 'ik', 'target xa 653mm phai chuyen sang IK');
+          assert.equal(r1.switched, true, 'phai bao switched');
+          const ikState = createIkState(chains);
+          ikState.targets.arm_L.pos = [-0.99, 1.41, 0];
+          const r2 = mod.autoSwitchByDistance(HUMAN, {}, ikState, armL, { currentMode: 'ik' });
+          assert.equal(r2.mode, 'fk', 'target sat 0mm phai ve FK');
+        },
+      },
+    ],
+  },
+  {
+    num: 79, label: '79-ikfk-measure', tests: [
+      {
+        name: '79: reachability arm_L max 0.46m, 320/576 toi duoc (55.56%)',
+        async run(mod) {
+          const { PROFILE: HUMAN } = await import('../js/riga2/03-profiles-human.js');
+          const { normalizeChainSpec } = await import('../js/riga2/68-ikfk-global.js');
+          const armL = normalizeChainSpec(HUMAN, { name: 'arm_L', ...HUMAN.ikChains.arm_L });
+          const r = mod.measureChainReachability(HUMAN, armL, { radiiFrac: [0.05, 0.15, 0.25, 0.5, 0.75, 0.9, 0.98, 1.05, 1.25] });
+          assert.equal(r.maxReachM, 0.46, 'arm_L maxReach phai 0.46m');
+          assert.equal(r.reachableCount, 320, 'arm_L phai toi duoc 320/576 mau');
+          assert.equal(r.samples, 576, 'phai quet 576 mau');
+        },
+      },
+      {
+        name: '79: preset IK round-trip khop 100% (khong localStorage)',
+        run(mod) {
+          const p = mod.createIkPreset('Reach Forward', {
+            targets: { arm_L: { pos: [-0.5, 1.1, 0.3], polePos: [-0.6, 1.1, -0.4] } },
+            weights: { arm_L: 1 }, solver: 'fabrik', poleDistance: 0.3,
+          });
+          const rt = mod.ikPresetRoundTrip(p);
+          assert.equal(rt.ok, true, 'round-trip phai ok');
+          assert.equal(rt.equal, true, 'round-trip phai khop 100%');
+          const applied = mod.applyIkPreset(mod.parseIkPreset(mod.serializeIkPreset(p)));
+          assert.deepEqual(applied.targets.arm_L.pos, [-0.5, 1.1, 0.3], 'apply phai ra dung target');
+        },
+      },
+    ],
+  },
+  // ---- RIGA 2.4+ (module 80–107, ngoai 2.060): moi module >= 1 check goi
+  // ham chinh tren fixture nho. Fixture weight dung chung: 4 dinh, 2 xuong.
+  {
+    num: 80, label: '80-weight-blend', tests: [
+      {
+        name: '80: blend distance doi weight, tong weight giu = 1',
+        async run(mod) {
+          const { createWeightData } = await import('../js/riga2/28-weight-paint.js');
+          const positions = [[-0.4, 0.15, 0], [-0.2, 0.15, 0], [0.2, 0.15, 0], [0.4, 0.15, 0]];
+          const bonePositions = { upperArm_L: [-0.4, 0.15, 0], lowerArm_L: [-0.8, 0.15, 0], spine: [0, 0.15, 0] };
+          const boneSegments = {
+            upperArm_L: { head: [-0.2, 0.15, 0], tail: [-0.6, 0.15, 0] },
+            lowerArm_L: { head: [-0.6, 0.15, 0], tail: [-1, 0.15, 0] },
+            spine: { head: [0, -0.1, 0], tail: [0, 0.4, 0] },
+          };
+          const weights = { 0: { upperArm_L: 0.8, spine: 0.2 }, 1: { upperArm_L: 0.8, spine: 0.2 }, 2: { upperArm_L: 0.2, spine: 0.8 }, 3: { upperArm_L: 0.2, spine: 0.8 } };
+          const data = createWeightData(positions, bonePositions, { indices: [0, 1, 2, 1, 3, 2], boneSegments, weights });
+          const blended = mod.blendWeightsBetweenBones(data, { boneA: 'upperArm_L', boneB: 'spine', mode: 'distance', curve: 'linear', strength: 1 });
+          const after = blended.data || blended;
+          const m = mod.measureBlend(data, after, { bones: ['upperArm_L', 'spine'] });
+          assert.ok(m.changedVertices > 0, 'phai co dinh doi weight');
+          assert.ok(m.maxSumError < 1e-9, `tong weight phai giu = 1, maxSumError ${m.maxSumError}`);
+        },
+      },
+    ],
+  },
+  {
+    num: 81, label: '81-weight-edit', tests: [
+      {
+        name: '81: smooth giam gradient + normalize tong ve 1',
+        async run(mod) {
+          const { createWeightData } = await import('../js/riga2/28-weight-paint.js');
+          const positions = [[0, 0, 0], [0.1, 0, 0], [0.2, 0, 0], [0.3, 0, 0]];
+          const bonePositions = { spine: [0.15, 0, 0] };
+          const weights = { 0: { spine: 0.8 }, 1: { spine: 0.1 }, 2: { spine: 0.8 }, 3: { spine: 0.8 } };
+          const data = createWeightData(positions, bonePositions, { indices: [0, 1, 2, 1, 3, 2], weights });
+          const g0 = mod.measureWeightGradient(data, 'spine');
+          const smRes = mod.smoothWeights(data, 'spine', { passes: 2, strength: 1 });
+          const sm = smRes.data || smRes;
+          const g1 = mod.measureWeightGradient(sm, 'spine');
+          assert.ok(g1.meanGradient <= g0.meanGradient, `smooth phai giam gradient (${g0.meanGradient} -> ${g1.meanGradient})`);
+          const norm = mod.normalizeWeightsMeasured(sm, {});
+          assert.ok(norm.report.maxSumErrorAfter < 1e-9, `normalize xong tong phai = 1, duoc ${norm.report.maxSumErrorAfter}`);
+        },
+      },
+    ],
+  },
+  {
+    num: 82, label: '82-weight-layers', tests: [
+      {
+        name: '82: them layer + evaluate + summary dem dung 1 layer',
+        async run(mod) {
+          const { createWeightData } = await import('../js/riga2/28-weight-paint.js');
+          const positions = [[0, 0, 0], [0.1, 0, 0]];
+          const bonePositions = { spine: [0.05, 0, 0] };
+          const weights = { 0: { spine: 1 }, 1: { spine: 1 } };
+          const data = createWeightData(positions, bonePositions, { weights });
+          let stack = mod.createWeightLayers(data, {});
+          const added = mod.addLayer(stack, 'Sua tay', {});
+          stack = added.stack;
+          assert.equal(added.layer.name, 'Sua tay', 'layer moi phai co ten');
+          const ev = mod.evaluateLayers(stack, {});
+          assert.ok(Object.keys(ev.weights || {}).length > 0, 'evaluate phai tra weight');
+          assert.equal(mod.layerSummary(stack).layerCount, 1, 'summary phai dem 1 layer');
+        },
+      },
+    ],
+  },
+  {
+    num: 83, label: '83-skin-compare', tests: [
+      {
+        name: '83: the tich tu dien (tetrahedron 1/6 m3) + bend 0 do = bind pose',
+        async run(mod) {
+          const { bindMeshToArmature } = await import('../js/riga2/29-skinning-dqs.js');
+          const positions = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]];
+          const indices = [0, 1, 2, 0, 2, 3, 0, 3, 1, 1, 3, 2];
+          const v = mod.measureJointVolume(positions, indices, [0, 0, 0], 2);
+          assert.equal(v.triangleCount, 4, 'phai chon du 4 tam giac');
+          assert.ok(Math.abs(v.volumeCm3 - 166666.667) < 1, `the tich tu dien phai ~166666,667 cm3, duoc ${v.volumeCm3}`);
+          const skeleton = { bones: [{ name: 'upperArm', parent: null, pos: [0.3, 0, 0] }, { name: 'lowerArm', parent: 'upperArm', pos: [-0.3, 0, 0] }] };
+          const binding = bindMeshToArmature({ positions }, skeleton, { weights: { 0: { upperArm: 1 }, 1: { upperArm: 1 }, 2: { lowerArm: 1 }, 3: { lowerArm: 1 } } });
+          const pose0 = mod.buildBendPoseMatrices(binding.bindPose, { jointPos: [0, 0, 0], axis: [0, 0, 1], angleDeg: 0, rotatedBones: ['lowerArm'] });
+          for (const b of Object.keys(binding.bindPose)) pose0[b].forEach((x, i) => assert.ok(Math.abs(x - binding.bindPose[b][i]) < 1e-9, 'gap 0 do phai = bind pose'));
+        },
+      },
+    ],
+  },
+  {
+    num: 84, label: '84-volume-twist', tests: [
+      {
+        name: '84: xoan 90 do / 3 doan cong du 90, mode linear deu nhau',
+        run(mod) {
+          const r = mod.measureTwistDistribution(90, 3, { mode: 'linear' });
+          assert.equal(r.segments, 3, 'phai co 3 doan');
+          assert.ok(Math.abs(r.sumDeg - 90) < 1e-6, `tong goc xoan phai 90, duoc ${r.sumDeg}`);
+          assert.deepEqual(r.angles, [30, 30, 30], 'linear phai chia deu 30/30/30');
+        },
+      },
+    ],
+  },
+  {
+    num: 85, label: '85-corrective-shapes', tests: [
+      {
+        name: '85: preset corrective cho khuyu co san + tao shape dung joint',
+        run(mod) {
+          const presets = mod.correctivePresetsForJoint('elbow');
+          assert.ok(Array.isArray(presets) && presets.length > 0, 'khuyu phai co preset corrective');
+          assert.equal(presets[0].joint, 'elbow', 'preset phai ghi dung joint');
+        },
+      },
+    ],
+  },
+  {
+    num: 86, label: '86-skin-slide-stretch', tests: [
+      {
+        name: '86: keo dai chi 10% do dung stretchPct',
+        run(mod) {
+          const rest = [[0, 0, 0], [0, 1, 0]];
+          const deformed = [[0, 0, 0], [0, 1.1, 0]];
+          const r = mod.measureLimbStretch(rest, deformed, [0, 0, 0], [0, 1, 0]);
+          assert.ok(Math.abs(r.stretchPct - 10) < 0.01, `gian phai 10%, duoc ${r.stretchPct}`);
+          assert.equal(r.elongated, true, 'phai bao elongated');
+        },
+      },
+    ],
+  },
+  {
+    num: 87, label: '87-bone-shapes', tests: [
+      {
+        name: '87: 13 loai shape, tao sphere dung type',
+        run(mod) {
+          const types = mod.listBoneShapeTypes();
+          assert.ok(types.includes('sphere') && types.includes('box'), 'phai co sphere + box');
+          assert.equal(types.length, 13, 'phai co 13 loai shape');
+          assert.equal(mod.createBoneShape('sphere').type, 'sphere', 'tao shape sphere phai dung type');
+        },
+      },
+    ],
+  },
+  {
+    num: 88, label: '88-auto-mirror', tests: [
+      {
+        name: '88: mirror ten xuong L->R + tim duoc cap mirror',
+        run(mod) {
+          assert.equal(mod.mirrorBoneName('upperArm_L').name, 'upperArm_R', 'mirror ten phai doi L->R');
+          const skel = { bones: [
+            { name: 'upperArm_L', parent: null, pos: [-0.2, 1.4, 0], lengthM: 0.3 },
+            { name: 'upperArm_R', parent: null, pos: [0.2, 1.4, 0], lengthM: 0.3 },
+            { name: 'spine', parent: null, pos: [0, 1.2, 0], lengthM: 0.2 },
+          ] };
+          const pairs = mod.detectMirrorPairs(skel);
+          const list = Array.isArray(pairs) ? pairs : (pairs.pairs || []);
+          assert.ok(list.length >= 1, 'phai tim duoc it nhat 1 cap mirror');
+        },
+      },
+    ],
+  },
+  {
+    num: 89, label: '89-bone-direction', tests: [
+      {
+        name: '89: goc giua truc X va Y = 90 do',
+        run(mod) {
+          assert.ok(Math.abs(mod.angleBetweenDeg([1, 0, 0], [0, 1, 0]) - 90) < 1e-9, 'goc X-Y phai 90 do');
+          assert.ok(Math.abs(mod.angleBetweenDeg([1, 0, 0], [1, 0, 0])) < 1e-9, 'goc cung huong phai 0 do');
+        },
+      },
+    ],
+  },
+  {
+    num: 90, label: '90-error-checks', tests: [
+      {
+        name: '90: xoan co tay tong 90 do / 2 doan do dung value',
+        run(mod) {
+          const r = mod.checkWristTwistTotal(90, 2, {});
+          assert.equal(r.value, 45, 'xoan tong 90 do / 2 doan -> moi doan 45 do, value phai 45');
+          assert.ok(['pass', 'warn', 'fail'].includes(r.severity), `severity phai la pass/warn/fail, duoc ${r.severity}`);
+          assert.ok(typeof r.score === 'number', 'phai co diem score');
+        },
+      },
+    ],
+  },
+  {
+    num: 91, label: '91-error-fixes', tests: [
+      {
+        name: '91: chay 12 kiem tra tren rig rong -> du 12 muc, toan skipped',
+        run(mod) {
+          const r = mod.runAllErrorChecks({}, null, {});
+          assert.equal(r.checks.length, 12, 'phai co du 12 muc kiem tra');
+          assert.equal(r.skipped, 12, 'rig rong phai skip het 12 muc (khong bia so)');
+          assert.equal(r.ranCount, 0, 'khong muc nao chay duoc tren rig rong');
+        },
+      },
+    ],
+  },
+  {
+    num: 92, label: '92-rig-table', tests: [
+      {
+        name: '92: Rig Table co du 7 bang',
+        run(mod) {
+          const w = mod.describeRigTableWindow();
+          assert.equal(w.panels.length, 7, 'phai co 7 bang');
+          assert.equal(w.id, 'rig-table', 'id phai la rig-table');
+        },
+      },
+    ],
+  },
+  {
+    num: 93, label: '93-character-prepared', tests: [
+      {
+        name: '93: Character Prepared co du 12 buoc',
+        run(mod) {
+          const w = mod.describeCharacterPreparedWindow();
+          assert.equal(w.stepCount, 12, 'phai co 12 buoc');
+          assert.equal(w.steps[0].id, 'root-position', 'buoc 1 phai la root-position');
+        },
+      },
+    ],
+  },
+  {
+    num: 94, label: '94-joint-motion', tests: [
+      {
+        name: '94: liet ke khop tren profile fixture >= 10 khop',
+        run(mod) {
+          const joints = mod.listJoints({ profile: makeFixtureProfile() });
+          assert.ok(joints.length >= 10, `phai liet ke >= 10 khop, duoc ${joints.length}`);
+          assert.ok(joints.some((j) => j.name === 'lowerArm_L'), 'phai co khuyu trai lowerArm_L');
+        },
+      },
+    ],
+  },
+  {
+    num: 95, label: '95-bone-setup', tests: [
+      {
+        name: '95: hierarchy sach (2 xuong noi nhau) -> 0 loi',
+        run(mod) {
+          const skel = { bones: [
+            { name: 'hips', parent: null, pos: [0, 1, 0], lengthM: 0.1 },
+            { name: 'spine', parent: 'hips', pos: [0, 1.1, 0], lengthM: 0.1 },
+          ] };
+          const r = mod.checkHierarchy(skel, {});
+          assert.ok(Array.isArray(r.errors), 'phai tra mang errors');
+          assert.equal(r.errors.length, 0, 'skeleton sach phai 0 loi');
+        },
+      },
+    ],
+  },
+  {
+    num: 96, label: '96-skin-bind', tests: [
+      {
+        name: '96: bind distance gan duoc dinh cho xuong gan nhat',
+        run(mod) {
+          const mesh = { positions: [[0, 0, 0], [0.1, 0, 0], [0, 0.1, 0]], indices: [0, 1, 2] };
+          const skel = { bones: [
+            { name: 'hips', parent: null, pos: [0, 0, 0], lengthM: 0.1, role: 'deform', deform: true },
+            { name: 'spine', parent: 'hips', pos: [0, 0.5, 0], lengthM: 0.1, role: 'deform', deform: true },
+          ] };
+          const r = mod.bind(mesh, skel, 'distance');
+          const w = r.weights || r;
+          assert.ok(Object.keys(w).length === 3, 'phai gan du 3 dinh');
+        },
+      },
+    ],
+  },
+  {
+    num: 97, label: '97-skin-transfer', tests: [
+      {
+        name: '97: luu skinning + round-trip JSON khop 100%',
+        run(mod) {
+          const mesh = { positions: [[0, 0, 0], [0.1, 0, 0], [0, 0.1, 0]], indices: [0, 1, 2] };
+          const skel = { bones: [{ name: 'hips', parent: null, pos: [0, 0, 0], lengthM: 0.1 }] };
+          const weights = { 0: { hips: 1 }, 1: { hips: 1 }, 2: { hips: 1 } };
+          const saved = mod.saveSkinning(mesh, skel, weights, {});
+          assert.equal(saved.vertexCount, 3, 'phai luu du 3 dinh');
+          const rt = mod.skinningRoundTrip(saved);
+          assert.equal(rt.ok, true, 'round-trip phai khop 100%');
+        },
+      },
+    ],
+  },
+  {
+    num: 98, label: '98-linkage-check', tests: [
+      {
+        name: '98: cua so 8.3 co du 10 muc kiem tra',
+        run(mod) {
+          assert.equal(mod.WINDOW_SPEC_83.id, '8.3', 'id cua so phai la 8.3');
+          assert.equal(mod.LINKAGE_CHECKS.length, 10, 'phai co 10 muc linkage check');
+        },
+      },
+    ],
+  },
+  {
+    num: 99, label: '99-extreme-leg-pose', tests: [
+      {
+        name: '99: Deep Squat ap duoc pose map co chan trai',
+        run(mod) {
+          const r = mod.applyLegPose({}, mod.POSE_DEFS_99.deepSquat);
+          assert.equal(r.id, 'deepSquat', 'phai la tu the deepSquat');
+          assert.ok(r.poseMap && r.poseMap.upperLeg_L, 'pose map phai co upperLeg_L');
+          assert.ok((r.jointAngles.kneeFlex_L ?? 0) > 0, 'ngoi xom sau phai gap goi trai > 0 do');
+        },
+      },
+    ],
+  },
+  {
+    num: 100, label: '100-controller-settings', tests: [
+      {
+        name: '100: tao state controller + khoa roi doi bi chan (0 mm)',
+        run(mod) {
+          const c = mod.createController({ id: 'c1', name: 'C1', position: [0, 1, 0] });
+          let st = mod.createControllerState([c], {});
+          assert.equal(st.controllers.length, 1, 'state phai co 1 controller');
+          st = mod.setTransformLock(st, 'c1', true).state;
+          const r = mod.tryMove(st, 'c1', [0.1, 1, 0]);
+          assert.equal(r.ok, false, 'da khoa thi doi phai bi chan');
+          assert.deepEqual(mod.findController(r.state, 'c1').position, [0, 1, 0], 'vi tri phai giu nguyen');
+        },
+      },
+    ],
+  },
+  {
+    num: 101, label: '101-control-rig', tests: [
+      {
+        name: '101: tao control rig du 15 controller (10 goc + 5 mo rong)',
+        run(mod) {
+          const st = mod.createControlRig(makeFixtureProfile(), {});
+          assert.equal(Object.keys(st.controllers).length, 15, 'phai co 15 controller');
+          assert.ok(st.controllers.global && st.controllers.master, 'phai co global + master');
+        },
+      },
+    ],
+  },
+  {
+    num: 102, label: '102-auto-rig', tests: [
+      {
+        name: '102: detect 20 muc tren mesh bbox 1,7 m',
+        run(mod) {
+          const det = mod.detectAllCharacter({ bounds: { min: [-0.5, 0, -0.3], max: [0.5, 1.7, 0.3] } });
+          assert.equal(det.total, 20, 'phai co 20 muc detect');
+          assert.ok(Math.abs(det.heightM - 1.7) < 0.01, `cao phai 1,7 m, duoc ${det.heightM}`);
+          assert.equal(typeof det.found, 'number', 'found phai la so');
+        },
+      },
+    ],
+  },
+  {
+    num: 103, label: '103-ai-rig-assistant', tests: [
+      {
+        name: '103: liet ke 12 tinh nang, moi tinh nang ghi ro runsOn',
+        run(mod) {
+          const caps = mod.aiAssistantCapabilities();
+          assert.equal(caps.available.length, 12, 'phai co 12 tinh nang chay duoc');
+          for (const c of caps.available) assert.ok(typeof c.runsOn === 'string' && c.runsOn.length > 0, `${c.id || c.name}: phai ghi runsOn`);
+          assert.ok(caps.unavailable.length > 0, 'phai liet ke tinh nang khong chay duoc (can model/key)');
+        },
+      },
+    ],
+  },
+  {
+    num: 104, label: '104-viewport-views', tests: [
+      {
+        name: '104: Left View yaw +90 do, giu khoang cach camera',
+        run(mod) {
+          const st = mod.createViewportState({});
+          const r = mod.setLeftView(st);
+          assert.equal(r.yawDeg, 90, 'left view phai yaw +90 do');
+          assert.ok(Math.abs(r.distanceM - 4.011234) < 1e-5, `phai giu khoang cach 4,011234 m, duoc ${r.distanceM}`);
+        },
+      },
+    ],
+  },
+  {
+    num: 105, label: '105-bone-edit-generate', tests: [
+      {
+        name: '105: generate arm trai tren demo skeleton 20 xuong -> pass, tang xuong',
+        run(mod) {
+          const demo = mod.createDemoSkeleton105();
+          assert.equal(demo.bones.length, 20, 'demo skeleton phai co 20 xuong');
+          const r = mod.generateArm(demo, { side: 'L', heightM: 1.7, namePrefix: 'armL' });
+          assert.equal(r.status, 'pass', 'generate arm phai pass');
+          assert.ok(r.skeleton.bones.length > 20, 'phai tang so xuong');
+        },
+      },
+    ],
+  },
+  {
+    num: 106, label: '106-skeleton-editor-ops', tests: [
+      {
+        name: '106: chay het 6 thao tac tren demo skeleton -> du 6 muc',
+        run(mod) {
+          const res = mod.runAllSkeletonEditorOps();
+          const rows = res.rows || res.steps || [];
+          assert.equal(rows.length, 6, 'phai chay du 6 thao tac');
+          assert.ok(rows.every((x) => x.status === 'pass' || x.ok), 'ca 6 thao tac phai pass');
+        },
+      },
+    ],
+  },
+  {
+    num: 107, label: '107-mesh-tools', tests: [
+      {
+        name: '107: runAll chay 35 cong cu tren hop 1m, moi muc co ok',
+        run(mod) {
+          const box = {
+            name: 'box',
+            vertices: [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, 0.5, -0.5], [-0.5, 0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0.5, 0.5], [-0.5, 0.5, 0.5]],
+            faces: [[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6], [0, 4, 5], [0, 5, 1], [1, 5, 6], [1, 6, 2], [2, 6, 7], [2, 7, 3], [3, 7, 4], [3, 4, 0]],
+          };
+          const res = mod.runAllMeshTools(box, {});
+          assert.equal(res.totalTools, 35, 'runAll phai chay 35 cong cu (WINDOW liet ke 37, 2 muc chua co trong runAll — xem README)');
+          const all = (res.groups || []).flatMap((g) => g.tools || []);
+          assert.equal(all.length, 35, 'tong cong cu trong cac nhom phai 35');
+          for (const t of all) assert.equal(typeof t.ok, 'boolean', `${t.id}: phai co co ok boolean`);
+          assert.ok(res.totalPassed >= 30, `phai pass >= 30/35 tren hop sach, duoc ${res.totalPassed}`);
+        },
+      },
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

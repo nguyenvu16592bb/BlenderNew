@@ -923,3 +923,209 @@ export function createWeightBrushSession(mesh, boneName, opts = {}) {
     },
   };
 }
+
+// ============================================================ RIGA 2.4 (80-82)
+// BỔ SUNG THÊM-KHÔNG-ĐỔI-CŨ — chỉ thêm export mới, không sửa chữ ký/hành vi
+// của bất kỳ hàm nào phía trên. Nối brush với các chế độ trộn weight mới:
+//   - BRUSH_BLEND_MODES_48: các mode trộn của module 80 mà brush dùng được.
+//     Toán trộn nằm ở js/riga2/80-weight-blend.js (blendWeightsBetweenBones /
+//     blendWeightsMultiBone); brush chỉ chuyển đổi qua lại giữa mesh three
+//     và dữ liệu thuần: meshToWeightData -> blend -> applyWeightsDataToMesh.
+//   - Undo/redo weight theo từng nét vẽ: createWeightUndoStack +
+//     paintWeightsAtPointWithUndo / paintStrokeWithUndo — mỗi nét push 2
+//     snapshot (trước + sau nét); undo/redo ghi snapshot về attribute.
+//   - countChangedVertices: đo số đỉnh đổi sau mỗi nét (so 2 snapshot).
+// Giới hạn thật:
+// - Snapshot là deep-copy toàn bộ skinIndex/skinWeight (JSON): mesh lớn +
+//   limit cao tốn RAM; mặc định limit 50 snapshot.
+// - meshToWeightData lấy bonePositions từ matrixWorld của skeleton bones
+//   (translation); boneSegments chỉ có khi bone có đúng 1 child cũng nằm
+//   trong skeleton.bones — không có thì blend mode distance dùng điểm khớp.
+
+export const BRUSH_BLEND_MODES_48 = ['distance', 'directional', 'zone', 'linear', 'smoothstep', 'curve'];
+
+// Đếm số vertex có weight/index khác nhau giữa 2 snapshot readSkinWeights.
+export function countChangedVertices(before, after, eps = 1e-6) {
+  if (!Array.isArray(before) || !Array.isArray(after) || before.length !== after.length) {
+    throw new Error('countChangedVertices: 2 snapshot phải là mảng readSkinWeights cùng độ dài.');
+  }
+  let changed = 0;
+  for (let vi = 0; vi < before.length; vi++) {
+    let diff = false;
+    for (let k = 0; k < 4; k++) {
+      if (before[vi].indices[k] !== after[vi].indices[k]
+        || Math.abs((before[vi].weights[k] ?? 0) - (after[vi].weights[k] ?? 0)) > eps) {
+        diff = true; break;
+      }
+    }
+    if (diff) changed += 1;
+  }
+  return changed;
+}
+
+// Stack undo/redo snapshot weight của mesh. push() chụp trạng thái HIỆN TẠI
+// của mesh; undo()/redo() ghi snapshot về attribute và trả số đỉnh đổi.
+export function createWeightUndoStack(mesh, opts = {}) {
+  const limit = Math.max(2, opts.limit ?? 50);
+  let snapshots = [];
+  let index = -1;
+  const snap = () => JSON.parse(JSON.stringify(readSkinWeights(mesh)));
+  return {
+    get depth() { return snapshots.length; },
+    get position() { return index; },
+    get canUndo() { return index > 0; },
+    get canRedo() { return index < snapshots.length - 1; },
+    push() {
+      // Cắt nhánh redo khi push sau khi đã undo.
+      snapshots = snapshots.slice(0, index + 1);
+      snapshots.push(snap());
+      if (snapshots.length > limit) snapshots.shift();
+      index = snapshots.length - 1;
+      return { depth: snapshots.length, position: index };
+    },
+    undo() {
+      if (index <= 0) return { undone: false, changedVertices: 0, position: index };
+      const before = snap();
+      index -= 1;
+      writeSkinWeights(mesh, snapshots[index]);
+      return { undone: true, changedVertices: countChangedVertices(before, snapshots[index]), position: index };
+    },
+    redo() {
+      if (index >= snapshots.length - 1) return { redone: false, changedVertices: 0, position: index };
+      const before = snap();
+      index += 1;
+      writeSkinWeights(mesh, snapshots[index]);
+      return { redone: true, changedVertices: countChangedVertices(before, snapshots[index]), position: index };
+    },
+    clear() {
+      snapshots = [];
+      index = -1;
+      return { depth: 0, position: -1 };
+    },
+  };
+}
+
+// Vẽ 1 dab kèm undo: push snapshot trước + sau nét, đo số đỉnh đổi.
+// stack null/undefined -> vẽ thường (không undo), vẫn trả changedVertices.
+export function paintWeightsAtPointWithUndo(mesh, point, boneName, opts = {}, stack = null) {
+  const before = readSkinWeights(mesh);
+  if (stack) stack.push();
+  const res = paintWeightsAtPoint(mesh, point, boneName, opts);
+  const after = readSkinWeights(mesh);
+  if (stack) stack.push();
+  return {
+    ...res,
+    changedVertices: countChangedVertices(before, after),
+    undoDepth: stack ? stack.depth : 0,
+  };
+}
+
+// Vẽ 1 stroke kèm undo: 1 cặp snapshot cho cả stroke (không phải mỗi dab).
+export function paintStrokeWithUndo(mesh, raycaster, pointerPath, camera, boneName, opts = {}, stack = null) {
+  const before = readSkinWeights(mesh);
+  if (stack) stack.push();
+  const res = paintStroke(mesh, raycaster, pointerPath, camera, boneName, opts);
+  const after = readSkinWeights(mesh);
+  if (stack) stack.push();
+  return {
+    ...res,
+    changedVertices: countChangedVertices(before, after),
+    undoDepth: stack ? stack.depth : 0,
+  };
+}
+
+// Chuyển mesh three (SkinnedMesh duck-type) sang dữ liệu thuần kiểu module 28
+// để dùng các hàm blend/edit/layers (80/81/82). bonePositions lấy từ
+// translation của bone.matrixWorld; boneSegments lấy từ bone -> child duy
+// nhất (nếu có); opts.bonePositions / opts.boneSegments ghi đè khi cần
+// giá trị chính xác hơn (vd bind pose khác matrixWorld hiện tại).
+export function meshToWeightData(mesh, opts = {}) {
+  const attrs = attributesOf(mesh);
+  const pos = attrArray(attrs.position, 'position');
+  const n = Math.floor(pos.length / 3);
+  const positions = [];
+  for (let i = 0; i < n; i++) positions.push([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]);
+  const index = mesh.geometry.index?.array;
+  const indices = (index && typeof index.length === 'number') ? [...index] : undefined;
+  const names = boneNamesOf(mesh, opts);
+  const bonePositions = { ...(opts.bonePositions || {}) };
+  const boneSegments = { ...(opts.boneSegments || {}) };
+  const bones = mesh?.skeleton?.bones;
+  if (Array.isArray(bones)) {
+    bones.forEach((bone, i) => {
+      const name = names[i] ?? bone?.name ?? `bone_${i}`;
+      if (!bonePositions[name]) {
+        const e = bone?.matrixWorld?.elements;
+        if (e && e.length === 16) bonePositions[name] = [e[12], e[13], e[14]];
+      }
+      if (!boneSegments[name] && Array.isArray(bone?.children) && bone.children.length === 1) {
+        const child = bone.children[0];
+        const ce = child?.matrixWorld?.elements;
+        const he = bone?.matrixWorld?.elements;
+        if (ce && ce.length === 16 && he && he.length === 16) {
+          boneSegments[name] = { head: [he[12], he[13], he[14]], tail: [ce[12], ce[13], ce[14]] };
+        }
+      }
+    });
+  }
+  const weights = {};
+  const skin = readSkinWeights(mesh);
+  skin.forEach((entry, vi) => {
+    const w = {};
+    for (let k = 0; k < 4; k++) {
+      if (entry.weights[k] > 0) {
+        const name = names[entry.indices[k]] ?? `bone_${entry.indices[k]}`;
+        w[name] = +entry.weights[k].toFixed(6);
+      }
+    }
+    if (Object.keys(w).length) weights[String(vi)] = w;
+  });
+  return {
+    positions, indices, bonePositions, boneSegments,
+    weights, locked: [...(opts.locked || [])],
+    selectedVertices: Array.isArray(opts.selectedVertices) ? [...opts.selectedVertices] : undefined,
+  };
+}
+
+// Ghi dữ liệu thuần (kiểu module 28, vd kết quả blendWeightsBetweenBones /
+// flattenLayers) trở lại attribute skinIndex/skinWeight của mesh.
+// Mỗi vertex giữ tối đa 4 influence lớn nhất, normalize về tổng = 1.
+// Trả {writtenVertices, droppedInfluences, maxSumError}.
+export function applyWeightsDataToMesh(mesh, data, opts = {}) {
+  if (!data || !Array.isArray(data.positions)) throw new Error('applyWeightsDataToMesh: data.positions bắt buộc.');
+  const attrs = attributesOf(mesh);
+  const pos = attrArray(attrs.position, 'position');
+  const n = Math.floor(pos.length / 3);
+  if (data.positions.length !== n) {
+    throw new Error(`applyWeightsDataToMesh: data có ${data.positions.length} vertex, mesh có ${n}.`);
+  }
+  const names = boneNamesOf(mesh, opts);
+  const maxInf = opts.maxInfluences ?? MAX_INFLUENCES_DEFAULT;
+  const weights = new Array(n);
+  let written = 0; let dropped = 0;
+  for (let vi = 0; vi < n; vi++) {
+    const w = data.weights?.[String(vi)] || {};
+    const entries = Object.entries(w)
+      .map(([bone, weight]) => [names.indexOf(bone), weight])
+      .filter(([bi, weight]) => bi >= 0 && weight > 0)
+      .sort((a, b) => b[1] - a[1]);
+    if (entries.length > maxInf) dropped += entries.length - maxInf;
+    const kept = entries.slice(0, maxInf);
+    const sum = kept.reduce((s, [, weight]) => s + weight, 0);
+    const indices = [0, 0, 0, 0];
+    const wts = [0, 0, 0, 0];
+    kept.forEach(([bi, weight], k) => {
+      indices[k] = bi;
+      wts[k] = sum > 1e-9 ? +(weight / sum).toFixed(6) : 0;
+    });
+    weights[vi] = { indices, weights: wts };
+    if (kept.length) written += 1;
+  }
+  writeSkinWeights(mesh, weights);
+  let maxSumError = 0;
+  for (let vi = 0; vi < n; vi++) {
+    const s = weights[vi].weights.reduce((a, b) => a + b, 0);
+    if (s > 1e-9) maxSumError = Math.max(maxSumError, Math.abs(s - 1));
+  }
+  return { writtenVertices: written, droppedInfluences: dropped, maxSumError: +maxSumError.toFixed(6) };
+}

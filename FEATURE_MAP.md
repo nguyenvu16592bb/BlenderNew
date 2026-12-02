@@ -1,42 +1,42 @@
-# FEATURE MAP — RIGA 2.2 (đủ 2.060 mục)
+# FEATURE MAP — RIGA 2.4 (đủ 2.060 mục)
 
 Gộp bằng script từ 8 file nhóm (`docs/feature-map-a1.md`, `-a2.md`, `-b.md`, `-c.md`,
 `-d.md`, `-e.md`, `-f.md`, `-g.md`) — các file nhóm được giữ nguyên. Script kiểm tra:
 **2.060 dòng mục, số 1–2.060 liên tục, không trùng, không thiếu** (đếm lại bằng máy,
 không gõ tay). Trạng thái từng mục giữ nguyên như file nhóm, trừ các mục bị hạ cấp
 sau spot-check ở vòng tích hợp (xem § Spot-check) và các mục đổi trạng thái
-ở vòng 2.2 (xem § RIGA 2.2 — Changelog) và vòng 2.3 (xem § RIGA 2.3 — Changelog).
+ở vòng 2.2 (xem § RIGA 2.2 — Changelog), vòng 2.3 (xem § RIGA 2.3 — Changelog) và vòng 2.4 (xem § RIGA 2.4 — Changelog).
 
 ## Cách đọc trạng thái
 
 - **✅ làm thật** — hàm tồn tại, chạy được, đã có test (node hoặc Blender headless thật).
 - **🟡 một phần** — có dữ liệu/cờ/hàm thuần nhưng chưa có UI, chưa gắn viewport, hoặc chỉ
   làm được một phía / gián tiếp qua hàm khác.
-- **❌ chưa có** — không có hàm/UI nào, hoặc cần mocap/AI/backend ngoài phạm vi RIGA 2.2.
+- **❌ chưa có** — không có hàm/UI nào, hoặc cần mocap/AI/backend ngoài phạm vi RIGA 2.4.
 
 ## Tổng toàn bộ
 
 | | Số mục | Tỉ lệ |
 |---|---:|---:|
-| ✅ làm thật | 2,051 | 99,6% |
+| ✅ làm thật | 2,058 | 99,9% |
 | 🟡 một phần | 1 | 0,0% |
-| ❌ chưa có | 8 | 0,4% |
+| ❌ chưa có | 1 | 0,0% |
 | **Tổng** | **2.060** | **100%** |
-| ✅ + 🟡 (có một phần trở lên) | 2,052 | **99,6%** |
+| ✅ + 🟡 (có một phần trở lên) | 2,059 | **99,9%** |
 
 ## Theo nhóm
 
 | Nhóm | Phạm vi | Nội dung | Tổng | ✅ | 🟡 | ❌ |
 |---|---|---|---:|---:|---:|---:|
-| A1 | 1–200 | Bone Factory + Auto-Rig (27, 27b) | 200 | 198 | 0 | 2 |
+| A1 | 1–200 | Bone Factory + Auto-Rig (27, 27b) | 200 | 200 | 0 | 0 |
 | A2 | 201–505 + 1161–1205 | FK/Pose + IK/FK (41-fk-pose) | 350 | 350 | 0 | 0 |
 | B | 506–745 | Weight Paint + Skinning (28, 29) | 240 | 240 | 0 | 0 |
 | C | 746–1160 + 1846–1900 | Constraints/Drivers/Facial/Hand/Foot Roll (30–33) | 470 | 470 | 0 | 0 |
 | D | 1636–1845 | Creature/Weapon/Secondary (34–36) | 210 | 210 | 0 | 0 |
-| E | 1206–1565 + 1976–2060 | Timeline/Retarget/Mocap/Project/Export (37–39, 42, 43) | 445 | 441 | 0 | 4 |
+| E | 1206–1565 + 1976–2060 | Timeline/Retarget/Mocap/Project/Export (37–39, 42, 43) | 445 | 444 | 0 | 1 |
 | F | 1566–1635 | Blender Addon (25) | 70 | 70 | 0 | 0 |
-| G | 1901–1975 | Workspace/View/UI (Rigapro.html + 40) | 75 | 72 | 1 | 2 |
-| **Tổng** | 1–2.060 | | **2.060** | **2.051** | **1** | **8** |
+| G | 1901–1975 | Workspace/View/UI (Rigapro.html + 40) | 75 | 74 | 1 | 0 |
+| **Tổng** | 1–2.060 | | **2.060** | **2.058** | **1** | **1** |
 
 Lưu ý đối chiếu đề bài: đề bài ghi nhóm C là 440 mục và nhóm E là 560 mục — số thật đếm
 được là **C = 470, E = 445** (tổng 8 nhóm vẫn đúng 2.060). Nhóm A2: dòng tổng trong file
@@ -54,21 +54,21 @@ cho từng mục riêng lẻ:
 
 | Level | Phạm vi | Tổng | ✅ | 🟡 | ❌ | % ✅ |
 |---|---|---:|---:|---:|---:|---:|
-| Level 1 | 1–70, 201–505, 1161–1340, 1901–1975 | 630 | 627 | 1 | 2 | 99,5% |
+| Level 1 | 1–70, 201–505, 1161–1340, 1901–1975 | 630 | 629 | 1 | 0 | 99,8% |
 | Level 2 | 506–1160 | 655 | 655 | 0 | 0 | 100,0% |
 | Level 3 | 1566–1635 | 70 | 70 | 0 | 0 | 100,0% |
-| Level 4 | 1441–1500 + 195, 198 | 62 | 57 | 0 | 5 | 91,9% |
+| Level 4 | 1441–1500 + 195, 198 | 62 | 61 | 0 | 1 | 98,4% |
 
 Các khoảng **chưa gán Level** trong đề bài (không tự gán, tính theo nhóm):
 
 | Phạm vi | Nhóm | Tổng | ✅ | 🟡 | ❌ |
 |---|---|---:|---:|---:|---:|
-| 71–200 | A1 | 130 | 128 | 0 | 2 |
+| 71–200 | A1 | 130 | 130 | 0 | 0 |
 | 1341–1440 | E | 100 | 100 | 0 | 0 |
 | 1501–1565 | E | 65 | 65 | 0 | 0 |
 | 1636–1845 | D | 210 | 210 | 0 | 0 |
 | 1846–1900 | C | 55 | 55 | 0 | 0 |
-| 1976–2060 | E | 85 | 65 | 19 | 1 |
+| 1976–2060 | E | 85 | 85 | 0 | 0 |
 
 ## RIGA 2.2 — Changelog (2026-12-02)
 
@@ -207,23 +207,37 @@ Vòng 2.3 làm nốt 290 mục còn lại sau 2.2 (🟡 250 + ❌ 40). Module m�
 
 **Lưu ý:** `docs/feature-map-a1.md` … `docs/feature-map-g.md` vẫn là snapshot 2.1 (chưa đồng bộ lại — việc cơ học). Mảng `FEATURE_MAP_ROWS_ALL` và `FEATURE_MAP_ROWS_G` trong `Rigapro.html` ĐÃ được tái sinh từ FEATURE_MAP.md này (2.3).
 
-## ❌ còn lại theo ưu tiên (30 mục đầu)
+## RIGA 2.4 — Changelog (2026-12-02)
 
-Ưu tiên: các khoảng chưa gán Level trước (1 mục), rồi Level 1 (2 mục), Level 4 (5 mục), Level 2 (0 mục). Level 3: 0 ❌.
+Vòng 2.4 làm nốt 9 mục cuối sau 2.3 (❌ 8 + 🟡 1). Module mới 71–75 + sửa module 53/07/62 + nối panel 2.4 vào Rigapro.html (tab "RIGA 2.4" + mount 5 panel + session mocap mới). Tổng mới: ✅ 2.058 (99,9%) / 🟡 1 (0,0%) / ❌ 1 (0,0%).
+
+| Hạng mục | Nội dung | Bằng chứng |
+|---|---|---|
+| 2040 ❌→✅ | Module 71 Basis/KTX2: encoder Basis Universal WASM thật (`ktx2-encoder@0.6.0` qua CDN jsDelivr), KTX2 ETC1S 65.536→1.918 B (PSNR 38,265 dB), UASTC 4.144 B (PSNR 58,234 dB), Basis 1.825 B; KTX2Loader three r160 load được cả 2; module 62 chỉ thêm `textureCompressionReportWithBasis71(status)` | `tests/test-71-basis.mjs` 49/0 |
+| 195 ❌→✅ | Module 72 AI-rig: MediaPipe PoseLandmarker lite thật (33 landmark, mean vis 0,956 trên frame thật video múa quyền), gợi ý 22/22 joint qua module thật; chỉ gợi ý để user xác nhận, không tự áp | `tests/test-72-airig.mjs` 12/0 (1 skip load model trong Node) |
+| 198 ❌→✅ | Module 72 mesh-rig: đo vertex thật (lát cắt + PCA trục chi + cực tiểu bán kính cổ tay), CesiumMan mean 15,9 mm / max 37,5 mm (tốt hơn bbox 07 ~10 lần); module 07 chỉ thêm `boundsFromVertices()` | `tests/test-72-airig.mjs` 12/0 |
+| 1482/1483 ❌→✅ | Module 73 motion-ai: wrapper pipeline MediaPipe thật của 53 — video 10,03 s → clip 17 xương 9,63 s meanConf 0,957; ảnh thật → clip 17 xương 31 frame meanConf 0,972, pose tĩnh giữ 1 s (không bịa chuyển động) | `tests/test-73-motion-ai.mjs` 18/0 |
+| 1924 ❌→✅ | Module 74 render-preview: CPU path tracer thật (BVH + shadow ray + bounce + ACES), 128×96 2spp 482 ms, ảnh 320×180 8spp 467 màu, bóng đổ đo được, đã xem ảnh bằng mắt | `tests/test-74-75-render-multi.mjs` 17/0 |
+| 1974 ❌→✅ | Module 75 multi-monitor: pop-out thật `window.open` (headless mở 2 cửa sổ), Window Management API + serialize/restore layout; API cần desktop + user bấm Allow (headless tự từ chối → `available:false` trung thực) | `tests/test-74-75-render-multi.mjs` 17/0 |
+| 1958 giữ 🟡 | Module 53 mở rộng session mobile: `runVideoMocapSession` (% + tên bước + Hủy thật + lỗi `.mov` có hướng dẫn iPhone + tải `.mocap.json`); mô phỏng mobile 390×844 đã xem ảnh (nút 340×48 px, % tăng, hủy được, `.mov` báo đúng) | `tests/test-53-mobile.mjs` 19/0 |
+| Shell nối 2.4 | Tab "RIGA 2.4" + mount 5 panel (71/72/73/74/75, module 71–75 không có hàm register*Panel nên shell tự dựng panel); importmap thêm `ktx2-encoder` + `ktx-parse`; 2 sửa CSS bẫy (`.ws-btn[hidden]{display:none}`, `#ws-mcResult{overflow-wrap:break-word}`); panel mocap đổi sang `runVideoMocapSession` + thanh % + nút Hủy + link tải | probe headless VM (xem README §10d) |
+
+**Giữ ❌ (1 mục — lý do thật, không giả vờ):** 1485 Motion to Motion (neural style transfer — biến đổi motion tham số thật đã làm + đo được nhưng KHÔNG phải neural style transfer; không có model motion style transfer nào chạy được trên web, chỉ có IMAGE style transfer; tiền lệ 1481 trong FEATURE_MAP là ✅ chứ không phải 🟡 nên không áp dụng mức 🟡; `motionStyleTransfer()` trả `available:false`). **QUYẾT ĐỊNH CỦA USER 2026-12-02 ~09:11 ("Cả hai"): chấp nhận 1485 là không làm được trên web + chốt RIGA ở ✅ 2.058/2.060, ĐỒNG THỜI giữ 1485 MỞ cho vòng sau — nếu sau này có model motion style-transfer chạy được trên web (TF.js/ONNX/CDN) thì làm lại. 1485 không phải "xong hẳn" cũng không phải "bỏ hẳn".**
+
+**Giữ 🟡 (1 mục):** 1958 Motion Capture Workspace — session API mới xong + test 19/0 + mô phỏng mobile đã xem ảnh, còn lại: nút session video→clip trên điện thoại thật chưa kiểm (cần đẩy rồi user bấm theo `docs/riga24-mocap-1958-mobile.md`).
+
+**Lưu ý:** `docs/feature-map-a1.md` … `docs/feature-map-g.md` vẫn là snapshot 2.1 (chưa đồng bộ lại — việc cơ học). Mảng `FEATURE_MAP_ROWS_ALL` và `FEATURE_MAP_ROWS_G` trong `Rigapro.html` ĐÃ được tái sinh từ FEATURE_MAP.md này (2.4) — kể cả 22 hàng G mà 2.3 bỏ sót (9 hàng `missing` + 13 hàng `partial` vẫn ghi sai dù đã ✅ ở 2.3; dashboard nhóm G trước đó đếm thiếu). Changelog 2.2/2.3 trong file này bị lặp 2–3 bản do sweep cũ chạy nhiều lần — chỉ là trùng lặp chữ, không ảnh hưởng số liệu (đã kiểm bằng máy).
+
+## ❌ còn lại theo ưu tiên (còn 1 mục)
+
+Ưu tiên: Level 4 còn 1 mục (1485 — cần model neural style transfer, không có model web; QUYẾT ĐỊNH USER 2026-12-02 ~09:11: chấp nhận không làm được trên web + chốt 2.058/2.060, ĐỒNG THỜI giữ 1485 MỞ cho vòng sau nếu có model web TF.js/ONNX/CDN). Level 1: 0 ❌, Level 2: 0 ❌, Level 3: 0 ❌, chưa gán Level: 0 ❌.
 
 | # | Level | Nhóm | Tên | Ghi chú |
 |---:|---|---|---|---|
-| 2040 | — | E | Texture Compression | Can encoder Basis/KTX2 — chua co tren web thuan offline (basisKtx2.available=false); WebP khong dat chuan muc nay |
-| 1924 | L1 | G | Rendered Preview | Khong co render offline / path-traced; chi co viewport WebGL realtime. |
-| 1974 | L1 | G | Multi-Monitor Layout | Khong co layout da man hinh. |
-| 195 | L4 | A1 | AI-Assisted Rig | Cần model AI/backend — hàm trả lỗi rõ ràng, KHÔNG giả vờ |
-| 198 | L4 | A1 | Mesh-Based Rig | Cần đọc mesh thật (vertices) — 07 chỉ đọc bbox, KHÔNG giả vờ |
-| 1482 | L4 | E | Video to Animation | Cần model/backend — hàm trả `available:false` |
-| 1483 | L4 | E | Image to Animation | Cần model/backend — hàm trả `available:false` |
-| 1485 | L4 | E | Motion to Motion | Cần model style transfer — hàm trả `available:false` |
+| 1485 | L4 | E | Motion to Motion | Can model neural style transfer — khong co model nao chay duoc tren web (chi co IMAGE style transfer TF.js/ONNX); tien le 1481 la ✅ (khong phai 🟡) nen khong ap dung muc 🟡; 2.4 chi lam style tham so; QUYET DINH USER 2026-12-02 ~09:11 ("Ca hai"): chap nhan khong lam duoc tren web + chot 2.058/2.060, DONG THOI giu 1485 MO cho vong sau (neu co model motion style-transfer chay duoc tren web thi lam lai) |
 
-Tổng ❌: 8 (Level 1: 2, Level 2: 0, Level 3: 0, Level 4: 5, chưa gán Level: 1).
-Danh sách đầy đủ 8 mục ❌ xem bảng tổng bên dưới (lọc cột TT = ❌).
+Tổng ❌: 1 (Level 1: 0, Level 2: 0, Level 3: 0, Level 4: 1, chưa gán Level: 0).
+Danh sách đầy đủ 1 mục ❌ xem bảng tổng bên dưới (lọc cột TT = ❌).
 
 ## Vấn đề đã biết: lệch dấu L/R — ĐÃ SỬA ở vòng 2.2 ✅
 
@@ -470,10 +484,10 @@ Danh sách đầy đủ 8 mục ❌ xem bảng tổng bên dưới (lọc cột 
 | 192 | Guided Auto Rig | ✅ | A1 | 27b `guidedAutoRig` | Checklist 11 bước chạy thật, trạng thái từng bước; chưa có UI panel |
 | 193 | Manual Rig | ✅ | A1 | 27 factory + 11 FK edit + Rigapro Skeleton Editor | Làm tay hoàn toàn được |
 | 194 | Semi-Automatic Rig | ✅ | A1 | 08 `autoRig` + sửa tay bằng 27 | Auto đặt rồi sửa tay |
-| 195 | AI-Assisted Rig | ❌ | A1 | 27b `aiAssistedRig()` → `{ok:false}` | Cần model AI/backend — hàm trả lỗi rõ ràng, KHÔNG giả vờ |
+| 195 | AI-Assisted Rig | ✅ | A1 | 72 `suggestRigFromImage`/`poseLandmarksToBoneSuggestions`: MediaPipe PoseLandmarker lite that (33 landmark, mean vis 0,956 tren frame that video mua quyen) goi y 22/22 joint; test-72-airig.mjs 12/0 (1 skip load model trong Node) | Cần model AI/backend — hàm trả lỗi rõ ràng, KHÔNG giả vờ | [2.3] 27b `aiAssistedRig()` → `{ok:false}` |
 | 196 | Template-Based Rig | ✅ | A1 | 27b `templateRig` | 30 template (137–166) |
 | 197 | Landmark-Based Rig | ✅ | A1 | 08 `autoRig` + 27b `autoBonePlacement` | Rig từ landmark bounding box |
-| 198 | Mesh-Based Rig | ❌ | A1 | 27b `meshBasedRig()` → `{ok:false}` | Cần đọc mesh thật (vertices) — 07 chỉ đọc bbox, KHÔNG giả vờ |
+| 198 | Mesh-Based Rig | ✅ | A1 | 72 `meshBasedRig`/`measureFromVertices`: do vertex that CesiumMan mean 15,9 mm / max 37,5 mm (tot hon bbox 07 gap ~10 lan, 185,4 mm); mesh tong hop mean 25,0 mm; test-72-airig.mjs 12/0 | Cần đọc mesh thật (vertices) — 07 chỉ đọc bbox, KHÔNG giả vờ | [2.3] 27b `meshBasedRig()` → `{ok:false}` |
 | 199 | Symmetry-Based Rig | ✅ | A1 | `measureSymmetryRig` — do doi xung L/R that; test: maxErr 0.0mm symmetric, lech co tinh 50mm → false | Mirror có; phát hiện đối xứng từ mesh thì không (xem 76 ❌) | [2.1] 27 `mirrorBone`/`mirrorSkeleton` + 27b `autoBoneMirroring` |
 | 200 | Custom Skeleton Mapping | ✅ | A1 | 19 `buildBoneMap` + 27 factory custom | Map xương nguồn→đích + dựng skeleton tùy ý |
 | 201 | IK Solver Engine | ✅ | A2 | `09` `solveTwoBone`/`fabrik`/`ccd` + `10` `createIkChain`; Rigapro.html gọi `solveTwoBone` từ panel IK. |  |
@@ -1757,10 +1771,10 @@ Danh sách đầy đủ 8 mục ❌ xem bảng tổng bên dưới (lọc cột 
 | 1479 | Motion Classification | ✅ | E | 63 `classifyMotionExtended`: thêm jump/crouch/turn/attack/gesture + features; test: walk (hips 0,904 m), đứng yên → idle | Phân loại theo luật tốc độ/biên độ (idle/walk/run/gesture) | [2.1] 37: classifyMotion |
 | 1480 | Motion Retargeting | ✅ | E | 2.2 53 video->clip + 59 measureRetargetError; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Đổi tên khớp theo mapping; retarget clip thuần qua module 19 khi có deps | [2.1] 37: retargetMocapFrames; 42: retargetSkeleton |
 | 1481 | Text to Animation | ✅ | E | 2.2 54 textToClip (16 prompt mau, procedural); test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Chọn clip PROCEDURAL theo từ khoá + tham số — KHÔNG phải model AI | [2.1] 37: textToAnimation, analyzePrompt |
-| 1482 | Video to Animation | ❌ | E | 37: videoToAnimation | Cần model/backend — hàm trả `available:false` |
-| 1483 | Image to Animation | ❌ | E | 37: imageToAnimation | Cần model/backend — hàm trả `available:false` |
+| 1482 | Video to Animation | ✅ | E | 73 `videoToAnimation` wrapper pipeline MediaPipe that cua 53: video mua quyen 10,03 s -> clip 17 xuong 9,63 s meanConf 0,957, export 33.271 B; duong live 37 frame/5 s -> clip 4,81 s; test-73-motion-ai.mjs 18/0 | Cần model/backend — hàm trả `available:false` | [2.3] 37: videoToAnimation |
+| 1483 | Image to Animation | ✅ | E | 73 `imageToAnimation` PoseLandmarker IMAGE that tren anh that: clip 17 xuong 31 frame meanConf 0,972, export 51.371 B, pose tinh giu 1 s; test-73-motion-ai.mjs 18/0 | Cần model/backend — hàm trả `available:false` | [2.3] 37: imageToAnimation |
 | 1484 | Pose to Animation | ✅ | E | `poseJointsToAnimation`: tay trái giơ thẳng lên → góc upperArm_L = 90° (±2°), tay phải giữ nguyên (< 2°); clip 31 frame có track; sway chest biên độ đ | Cần model/backend — hàm trả `available:false` (map landmark -> rig dữ liệu thì có ở 1442) | [2.1] 37: poseToAnimationByModel |
-| 1485 | Motion to Motion | ❌ | E | 37: motionToMotion | Cần model style transfer — hàm trả `available:false` |
+| 1485 | Motion to Motion | ❌ | E | 73: bien doi motion tham so that (retime/mirror/amplify/phase/style, do duoc) + `motionStyleTransfer()` tra `available:false` | Can model neural style transfer — khong co model nao chay duoc tren web (chi co IMAGE style transfer TF.js/ONNX); tien le 1481 la ✅ (khong phai 🟡) nen khong ap dung muc 🟡; 2.4 chi lam style tham so; QUYET DINH USER 2026-12-02 ~09:11 ("Ca hai"): chap nhan khong lam duoc tren web + chot 2.058/2.060, DONG THOI giu 1485 MO cho vong sau (neu co model motion style-transfer chay duoc tren web thi lam lai) |
 | 1486 | Prompt to Pose | ✅ | E | 2.2 54 textToClip prompt->pose; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Từ khoá -> clip procedural + tham số | [2.1] 37: promptToPose |
 | 1487 | Prompt to Action | ✅ | E | 2.2 54 textToClip prompt->action; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Xem 1486 | [2.1] 37: promptToAction |
 | 1488 | Prompt to Gesture | ✅ | E | 2.2 54 textToClip prompt->gesture; test-53-55-c.mjs 52/0 (1 skip: MediaPipe CDN, can trinh duyet) | Xem 1486 | [2.1] 37: promptToGesture |
@@ -2199,7 +2213,7 @@ Danh sách đầy đủ 8 mục ❌ xem bảng tổng bên dưới (lọc cột 
 | 1921 | Solid Mode | ✅ | G | Rigapro.html / `WebGLRenderer` | Mesh render solid mac dinh (material mac dinh, co den). |
 | 1922 | Wireframe Mode | ✅ | G | Rigapro.html / `setWireframe` | material.wireframe = true/false that tren mesh rig, RIGA 2.1. |
 | 1923 | Material Preview | ✅ | G | `67: buildMaterialPreviewData` + panel section — swatch sphere radial-gradient từ color/roughness/metalness thật; test: 0xff0000 → `#ff0000` + gradien | Viewport render material that voi den, nhung khong co panel preview vat lieu rieng (sphere mau). | [2.1] Rigapro.html / `viewport` |
-| 1924 | Rendered Preview | ❌ | G | — | Khong co render offline / path-traced; chi co viewport WebGL realtime. |
+| 1924 | Rendered Preview | ✅ | G | 74 `createPathTracer` CPU that (BVH + shadow ray + bounce + ACES): 128x96 2spp 482 ms; anh 320x180 8spp 467 mau, bong do do duoc, da xem anh; test-74-75-render-multi.mjs 17/0 | Khong co render offline / path-traced; chi co viewport WebGL realtime. |
 | 1925 | X-Ray Bones | ✅ | G | Rigapro.html / `setXRay` | Mesh trong suot opacity 0.25 + SkeletonHelper hien -> thay xuong xuyen mesh, RIGA 2.1. |
 | 1926 | X-Ray Mesh | ✅ | G | `67: applyXRayMeshMode` + nút riêng — mesh opacity 0.25 + depthWrite false + **ẩn** skeleton (ngược X-Ray xương: hiện skeleton); tắt thì khôi phục đún | Dung chung nut X-Ray voi 1925; khong co che do x-ray mesh rieng (khong depth-peeling rieng). | [2.1] Rigapro.html / `setXRay` |
 | 1927 | Deformation View | ✅ | G | `67: buildDeformationHeatmap` + `heatColor` — heatmap theo clip: maxDeg từng xương → heat 0..1 → màu xanh→vàng→đỏ; test: 90°→heat 1 đỏ `#ef4444`, 0°→h | Workspace Deformation validate clip + jointRanges that, nhung khong co heatmap / lop xem bien dang tren mesh. | [2.1] Rigapro.html / `updateValidationPanel` |
@@ -2233,7 +2247,7 @@ Danh sách đầy đủ 8 mục ❌ xem bảng tổng bên dưới (lọc cột 
 | 1955 | Animation Workspace | ✅ | G | Rigapro.html / `switchWorkspace` | Tab Animation Timeline + panel timeline duoi viewport. |
 | 1956 | Facial Workspace | ✅ | G | 2.2 56 facialWorkspace (8 vung, 21 xuong); test-56-58-d.mjs 43/0 | Khong co tab Facial. |
 | 1957 | Retarget Workspace | ✅ | G | Rigapro.html / `switchWorkspace` | Tab Retarget (module 19). |
-| 1958 | Motion Capture Workspace | 🟡 | G | 53: createVideoMocapSession + MediaPipe pose/hand/face kiem trinh duyet that (1446-1448 ✅, 2.3) | Nut session video->clip tren dien thoai that chua kiem |
+| 1958 | Motion Capture Workspace | 🟡 | G | 53 (2.4): `runVideoMocapSession` + `sessionProgress`/`formatSessionStatus`/`validateVideoFileForMocap`/`buildClipFromFrames` + `createVideoMocapSession` them onProgress/onError/onDone/cancel/promise/getState; test-53-mobile.mjs 19/0 | Nut session video->clip tren dien thoai that chua kiem (mo phong mobile 390x844 da xem anh) |
 | 1959 | Validation Workspace | ✅ | G | Rigapro.html / `switchWorkspace` | Tab Validation (module 20). |
 | 1960 | Export Workspace | ✅ | G | Rigapro.html / `switchWorkspace` | Tab Export GLB (module 21). |
 | 1961 | Custom Shortcuts | ✅ | G | Rigapro.html / `SHORTCUTS/keydown` | Bang phim tat + gan phim cho workspace (1-9, 0, Shift+so, F/X/O), RIGA 2.1. |
@@ -2249,7 +2263,7 @@ Danh sách đầy đủ 8 mục ❌ xem bảng tổng bên dưới (lọc cột 
 | 1971 | Panel Docking | ✅ | G | `67: createDockState` — máy trạng thái dock/float (left/right/bottom/float + tọa độ); test: dock left, float (100,200,400×300), zone sai/panel sai → t | Dock tab chuyen panel; panel khong keo-tha / dock lai duoc. | [2.1] Rigapro.html / `switchWorkspace` |
 | 1972 | Panel Resizing | ✅ | G | `67: computeResize` — toán resize kẹp [200..1200]×[150..1000]; test: +50/−20 → 370×460, vượt → kẹp 1200×150 + cờ clamped; panel: grip kéo thật (moused | Viewport co gian theo layout; panel dock khong keo resize duoc. | [2.1] Rigapro.html / `ResizeObserver` |
 | 1973 | Panel Visibility | ✅ | G | Rigapro.html / `switchWorkspace/toggleSkeletonHelper` | Tab workspace + toggle Skeleton/Grid an/hien panel. |
-| 1974 | Multi-Monitor Layout | ❌ | G | — | Khong co layout da man hinh. |
+| 1974 | Multi-Monitor Layout | ✅ | G | 75 `openPopoutPanel`/`getScreenDetailsSafe`/`serializeLayout`/`restoreLayout`: pop-out that window.open (headless mo 2 cua so); Window Management API can Allow (headless tu choi prompt); test-74-75-render-multi.mjs 17/0 | Khong co layout da man hinh. |
 | 1975 | Fullscreen Studio | ✅ | G | Rigapro.html / `toggleFullscreen` | requestFullscreen tren .app-shell (nut + phim F), RIGA 2.1. |
 | 1976 | New Rig Project | ✅ | E | 38: createProject | Project mới từ template (blank/human-anim/monster/quadruped/mocap) |
 | 1977 | Open Rig Project | ✅ | E | 38: openProject | Parse + validate JSON project |
@@ -2315,7 +2329,7 @@ Danh sách đầy đủ 8 mục ❌ xem bảng tổng bên dưới (lọc cột 
 | 2037 | Vertex Reduction | ✅ | E | 39: reduceVertices | Lấy mẫu đều — ghi rõ không phải decimation bảo toàn hình dạng |
 | 2038 | Index Optimization | ✅ | E | 39: optimizeIndices | Sắp xếp lại theo thứ tự xuất hiện |
 | 2039 | Material Optimization | ✅ | E | 39: optimizeMaterials | Xoá material trùng (dedupe theo JSON) |
-| 2040 | Texture Compression | ❌ | E | 62: compressTextureWebP/downscale (WebP/JPEG that, do byte) | Can encoder Basis/KTX2 — chua co tren web thuan offline (basisKtx2.available=false); WebP khong dat chuan muc nay |
+| 2040 | Texture Compression | ✅ | E | 71 `encodeKtx2`/`encodeBasis` encoder Basis Universal WASM that (ktx2-encoder@0.6.0): KTX2 ETC1S 65.536 -> 1.918 B, PSNR 38,265 dB; UASTC 4.144 B, PSNR 58,234 dB; KTX2Loader three r160 load duoc; test-71-basis.mjs 49/0 | Can encoder Basis/KTX2 — chua co tren web thuan offline (basisKtx2.available=false); WebP khong dat chuan muc nay | [2.3] 62: compressTextureWebP/downscale (WebP/JPEG that, do byte) |
 | 2041 | Bone Count Optimization | ✅ | E | 39: optimizeBoneCount | Giữ xương dùng + root, liệt kê xương bỏ |
 | 2042 | Unused Bone Removal | ✅ | E | 39: removeUnusedBones | Xương không có trong clip nào thì bỏ |
 | 2043 | Influence Reduction | ✅ | E | 39: reduceInfluences | Giữ top-N influence + chuẩn hoá lại về 1 |
