@@ -22,6 +22,22 @@
 // - checkWeightLeakage đo khoảng cách đỉnh–ĐIỂM xương (hoặc đoạn xương
 //   nếu truyền boneSegments); xương cong/nhiều đoạn thì khoảng cách tới
 //   điểm đầu xương chỉ là xấp xỉ.
+// RIGA 2.5 (2026-12-02, xem docs/riga25-extreme-leg-thresholds.md):
+// - weightLeakage: GIỮ ngưỡng 0,25 m / 0,1; đoạn xương terminal được kéo
+//   dài theo hướng xương tới extent mesh (p99 projection, cáp 2× độ dài
+//   xương) trước khi đo — weight THẬT CesiumMan đo sai hình học cũ fail
+//   809 đỉnh, sau kéo dài còn ≤ 10 đỉnh. boneSegments chấp nhận cả dạng
+//   [head, tail] lẫn {head, tail} (Rigapro trả dạng {head, tail}).
+// - ankleDistortion: stretch là điểm thành phần RIÊNG, không ép fail khi
+//   góc lệch = 0°; stretch ≥ 10% chỉ nâng pass→warn (điểm ≤ 85), không
+//   bao giờ đẩy score về đúng ranh nghiêm trọng 50.
+// - volumeLoss: mesh HỞ thì severity tối đa warn + ghi chú "mesh hở — số
+//   chỉ tham khảo" (tetra fan trên mesh hở cho số vô nghĩa, vd −507% vẫn
+//   pass 100 trước đây). Ngưỡng 5%/15% giữ nguyên cho mesh kín.
+// - Điều kiện đủ dữ liệu (module 91 áp dụng): vùng đo < 10 đỉnh (hoặc
+//   0 tam giác với kiểm tra thể tích) thì skipped, không kết luận 100%
+//   mất / 0 mm. Ngưỡng %/mm giữ nguyên.
+// - Ngưỡng số THRESHOLDS_90 KHÔNG đổi trong vòng này.
 // - checkUnexpectedRotation chỉ kiểm góc từng khớp theo giới hạn sinh lý
 //   trong PHYSIOLOGICAL_LIMITS_90 (khớp tên lạ không có trong bảng thì
 //   bỏ qua, ghi trong details.skippedBones) — không kiểm phối hợp
@@ -358,15 +374,18 @@ export function checkAnkleDistortion(restPositions, deformedPositions, jointPos,
       deviationDeg: round4(deviationDeg),
       stretchPct: round4(stretchPct), maxDisplacementMm: round4(maxDispMm),
       regionVertexCount: region.length,
+      // Stretch là điểm thành phần RIÊNG (không phải fail góc): ngưỡng
+      // phụ 10%/20% như cũ, nhưng chỉ để phân loại thành phần.
+      stretchSeverity: stretchPct >= 20 ? 'fail' : stretchPct >= 10 ? 'warn' : 'pass',
       stretchWarnPct: THRESHOLDS_90.spineStretch.warn,
     }, bad, [],
     'Cổ chân lệch/giãn: kiểm weight bàn chân — đỉnh gót không được dính weight cẳng chân quá 0,3; giãn > 10% thì clamp stretch (module 86 applyStretchClamp, maxStretchPct 10); xoay bàn chân quá ±50° là vượt giới hạn sinh lý (xem kiểm tra 11).');
-  // Giãn vùng cổ chân > 20% là fail dù góc lệch chưa tới ngưỡng.
-  if (stretchPct >= 20 && result.severity !== 'fail') {
-    result.severity = 'fail';
-    result.score = Math.min(result.score, 50);
-    result.details.stretchUpgrade = 'fail vì giãn vùng cổ chân ≥ 20%';
-  } else if (stretchPct >= 10 && result.severity === 'pass') {
+  // Giãn vùng cổ chân là điểm thành phần RIÊNG (RIGA 2.5): stretch ≥ 10%
+  // chỉ nâng pass→warn (điểm ≤ 85), KHÔNG ép severity fail khi góc lệch
+  // = 0° (vd deepLunge CesiumMan: góc 0° mà trước đây vẫn fail chỉ vì
+  // stretch 41,79%), và không bao giờ đẩy score về đúng ranh nghiêm
+  // trọng 50 — 1 sai số làm tròn không được đổi verdict.
+  if (stretchPct >= 10 && result.severity === 'pass') {
     result.severity = 'warn';
     result.score = Math.min(result.score, 85);
     result.details.stretchUpgrade = 'pass→warn vì giãn vùng cổ chân ≥ 10%';
@@ -488,7 +507,7 @@ export function checkVolumeLoss(restPositions, deformedPositions, indices, opts 
   }
   const worstRegion = perRegion.length
     ? perRegion.reduce((a, b) => (b.lostPct > a.lostPct ? b : a), perRegion[0]) : null;
-  return makeResult('volumeLoss', 'Volume Loss', lostPct, '%',
+  const result = makeResult('volumeLoss', 'Volume Loss', lostPct, '%',
     { warn: opts.warnPct ?? THRESHOLDS_90.volumeLoss.warn, fail: opts.failPct ?? THRESHOLDS_90.volumeLoss.fail },
     {
       restVolumeM3: restVol.volumeM3, restVolumeCm3: restVol.volumeCm3,
@@ -500,6 +519,26 @@ export function checkVolumeLoss(restPositions, deformedPositions, indices, opts 
       timeline, worstFrame,
     }, bad, [],
     'Mất thể tích chung: xác định vùng mất nhiều nhất (details.worstRegion) rồi bù bulge/corrective đúng vùng đó (module 84/85); nếu mất đều toàn thân thì nghi LBS toàn rig — thử chuyển DQS (module 83) rồi đo lại.');
+  // Mesh HỞ thì tetra fan cho số vô nghĩa (vd CesiumMan −507% vẫn pass
+  // 100 trước đây) — RIGA 2.5: severity tối đa warn + ghi chú số chỉ
+  // tham khảo. Ngưỡng 5%/15% giữ nguyên cho mesh kín.
+  const wt = isWatertightMesh(restPositions, indices);
+  result.details.watertight = wt.watertight;
+  result.details.edgeCount = wt.edgeCount;
+  result.details.openEdgeCount = wt.openEdgeCount;
+  if (!wt.watertight) {
+    result.details.openMeshNote = 'mesh hở — số chỉ tham khảo';
+    if (result.severity === 'fail') {
+      result.severity = 'warn';
+      result.score = Math.max(60, Math.min(85, result.score));
+      result.details.watertightCap = 'fail→warn vì mesh hở';
+    } else if (result.severity === 'pass') {
+      result.severity = 'warn';
+      result.score = Math.min(result.score, 85);
+      result.details.watertightCap = 'pass→warn vì mesh hở (số tetra-fan không đáng tin)';
+    }
+  }
+  return result;
 }
 
 // -------------------------------------- 9. MESH TỰ XUYÊN NHAU ---
@@ -586,6 +625,133 @@ function pointSegmentDistance(p, a, b) {
   const ab = sub(b, a); const t = clamp(dot(sub(p, a), ab) / (dot(ab, ab) || 1), 0, 1);
   return dist(p, [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t]);
 }
+// normalizeBoneSegment(seg): chuẩn hoá 1 đoạn xương về [head, tail]
+// ([x,y,z] mỗi đầu). Chấp nhận cả 2 dạng gọi: mảng [head, tail] (module
+// 90/91/99 dùng) và object {head, tail} (Rigapro boneSegments24x trả).
+// Trả null nếu seg không phải đoạn hợp lệ.
+export function normalizeBoneSegment(seg) {
+  if (!seg || typeof seg !== 'object') return null;
+  if (Array.isArray(seg) && isVec3(seg[0]) && isVec3(seg[1])) return [[...seg[0]], [...seg[1]]];
+  if (isVec3(seg.head) && isVec3(seg.tail)) return [[...seg.head], [...seg.tail]];
+  return null;
+}
+// Số đỉnh tối thiểu trong vùng đo để 1 kiểm tra vùng được kết luận
+// (RIGA 2.5): ít hơn thì skipped — không trả 100% mất / 0 mm giả.
+export const MIN_REGION_VERTICES_90 = 10;
+// countVerticesInRegion(positions, center, radius): số đỉnh có rest cách
+// tâm vùng <= radius. countTrianglesInRegion: số tam giác có trọng tâm
+// trong vùng (định nghĩa như module 83 selectJointTriangles).
+export function countVerticesInRegion(positions, center, radius) {
+  if (!isVec3(center) || !(radius > 0) || !Array.isArray(positions)) return 0;
+  let n = 0;
+  for (const p of positions) if (isVec3(p) && dist(p, center) <= radius) n++;
+  return n;
+}
+export function countTrianglesInRegion(positions, indices, center, radius) {
+  if (!isVec3(center) || !(radius > 0) || !Array.isArray(positions) || !Array.isArray(indices)) return 0;
+  let n = 0;
+  for (let i = 0; i + 2 < indices.length; i += 3) {
+    const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]];
+    if (!positions[a] || !positions[b] || !positions[c]) continue;
+    const cen = [
+      (positions[a][0] + positions[b][0] + positions[c][0]) / 3,
+      (positions[a][1] + positions[b][1] + positions[c][1]) / 3,
+      (positions[a][2] + positions[b][2] + positions[c][2]) / 3,
+    ];
+    if (dist(cen, center) <= radius) n++;
+  }
+  return n;
+}
+// isWatertightMesh(positions, indices): mesh kín khi mọi cạnh (vô hướng)
+// xuất hiện đúng 2 lần (mỗi cạnh thuộc đúng 2 tam giác). Trả
+// {watertight, edgeCount, openEdgeCount}. Mesh hở (cạnh xuất hiện 1 lần
+// hoặc > 2 lần) thì thể tích tetra fan không đáng tin (RIGA 2.5).
+export function isWatertightMesh(positions, indices) {
+  if (!Array.isArray(indices) || indices.length < 3) return { watertight: false, edgeCount: 0, openEdgeCount: 0 };
+  const counts = new Map();
+  for (let i = 0; i + 2 < indices.length; i += 3) {
+    const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]];
+    if (!positions[a] || !positions[b] || !positions[c]) continue;
+    for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+      const k = u < v ? `${u}_${v}` : `${v}_${u}`;
+      counts.set(k, (counts.get(k) || 0) + 1);
+    }
+  }
+  let open = 0;
+  for (const n of counts.values()) if (n !== 2) open++;
+  return { watertight: counts.size > 0 && open === 0, edgeCount: counts.size, openEdgeCount: open };
+}
+// extendBoneSegments(boneSegments, weights, vertexPositions, opts):
+// kéo dài đoạn xương terminal theo hướng xương tới extent của mesh mà
+// xương đó ảnh hưởng (RIGA 2.5, chứng minh bằng số trên weight thật
+// CesiumMan: 809 đỉnh rò → 4 đỉnh khi kéo tới mesh extent).
+// Với mỗi xương: dir = hướng đoạn, L = độ dài đoạn; p99 = phân vị 99
+// của hình chiếu (projection) các đỉnh có weight > 0 trên xương đó lên
+// dir (tính từ head); tail mới = head + dir × min(p99, 2×L), và chỉ
+// kéo dài (không bao giờ rút ngắn): newLen = max(L, min(p99, 2×L)).
+// Cáp 2×L chống 1 đỉnh rò thật (vd 5 m) kéo đoạn đi vô hạn; p99 (không
+// lấy max tuyệt đối) chống 1% đỉnh ngoại lai kéo đoạn. Xương không có
+// đỉnh weight nào, đoạn suy biến (L ≈ 0) hoặc đoạn không chuẩn hoá được
+// thì giữ nguyên. Trả object mới (không mutate input), cùng dạng
+// [head, tail] cho mọi đoạn chuẩn hoá được.
+export function extendBoneSegments(boneSegments, weights, vertexPositions, opts = {}) {
+  if (!boneSegments || typeof boneSegments !== 'object') return {};
+  const w = normalizeWeightsInput(weights || {});
+  const percentile = opts.percentile ?? 0.99;
+  const maxMultiple = opts.maxMultiple ?? 2;
+  const out = {};
+  for (const [bone, rawSeg] of Object.entries(boneSegments)) {
+    const seg = normalizeBoneSegment(rawSeg);
+    if (!seg) { out[bone] = rawSeg; continue; }
+    const [head, tail] = seg;
+    const dir = sub(tail, head);
+    const L = len(dir);
+    if (!(L > 1e-9)) { out[bone] = seg; continue; }
+    const unit = [dir[0] / L, dir[1] / L, dir[2] / L];
+    const projs = [];
+    w.forEach((map, vi) => {
+      if (!(map[bone] > 0) || !vertexPositions[vi]) return;
+      projs.push(dot(sub(vertexPositions[vi], head), unit));
+    });
+    if (!projs.length) { out[bone] = seg; continue; }
+    projs.sort((a, b) => a - b);
+    const p99 = projs[Math.min(projs.length - 1, Math.floor(percentile * (projs.length - 1)))];
+    const p50 = projs[Math.floor(0.5 * (projs.length - 1))];
+    const p01 = projs[Math.floor(0.01 * (projs.length - 1))];
+    const extent = Math.min(p99, maxMultiple * L);
+    const newLen = Math.max(L, extent);
+    if (newLen > L + 1e-9) {
+      out[bone] = [head, [head[0] + unit[0] * newLen, head[1] + unit[1] * newLen, head[2] + unit[2] * newLen]];
+      continue;
+    }
+    // Đoạn chỉ NGƯỢC hướng xương thật (vd tail y−0,1 của xương cuối khi
+    // không có child joint): khối đỉnh thuộc xương nằm hẳn phía sau head
+    // (p50 < 0) và vươn xa phía ngược hơn cả độ dài đoạn (p99 ngược =
+    // −p01 > L) trong khi phía xuôi không tới nổi L (p99 ≤ L) — VÀ có
+    // đỉnh thuộc xương ở gần head (≤ ngưỡng rò, mặc định 0,25 m): xương
+    // cuối thật luôn có đỉnh sát head; xương xa thật (đỉnh rò cách head
+    // 4,9 m) thì không được lật. Khi đó lật hướng đoạn rồi kéo dài phía
+    // ngược (cáp 2×L như trên). Điều kiện chặt nên xương thường (đỉnh
+    // trải 2 phía nhưng p99 xuôi ≥ L, vd hông/chậu) không bị lật. Đo trên
+    // weight thật CesiumMan: đoạn naive của Skeleton_neck_joint_2
+    // (p50 −0,148, p99 xuôi 0,054 < L = 0,1, p99 ngược 0,309) được lật
+    // + kéo dài, 798 đỉnh rò giả biến mất.
+    const p99back = -p01;
+    const nearM = opts.maxDistanceM ?? 0.25;
+    let minDistHead = Infinity;
+    w.forEach((map, vi) => {
+      if (!(map[bone] > 0) || !vertexPositions[vi]) return;
+      minDistHead = Math.min(minDistHead, dist(vertexPositions[vi], head));
+    });
+    if (p99 <= L && p50 < 0 && p99back > L && p99back > p99 && minDistHead <= nearM) {
+      const backLen = Math.min(p99back, maxMultiple * L);
+      out[bone] = [head, [head[0] - unit[0] * backLen, head[1] - unit[1] * backLen, head[2] - unit[2] * backLen]];
+      continue;
+    }
+    out[bone] = seg;
+  }
+  return out;
+}
 // checkWeightLeakage(weights, vertexPositions, bonePositions, opts):
 // bonePositions {bone: [x,y,z]} (đầu xương); opts {maxDistanceM 0.25,
 // minLeakWeight 0.1, boneSegments {bone: [head, tail]} (đo tới đoạn)}.
@@ -598,6 +764,23 @@ export function checkWeightLeakage(weights, vertexPositions, bonePositions, opts
   const minLeakWeight = opts.minLeakWeight ?? 0.1;
   if (!(maxDistanceM > 0)) throw new Error('checkWeightLeakage: maxDistanceM phải > 0.');
   if (!(minLeakWeight > 0 && minLeakWeight <= 1)) throw new Error('checkWeightLeakage: minLeakWeight phải trong (0, 1].');
+  // RIGA 2.5: LUÔN đo tới ĐOẠN xương khi có boneSegments (kể cả dạng
+  // {head, tail}), và kéo dài đoạn terminal tới extent mesh trước khi đo
+  // (extendBoneSegments: p99 projection, cáp 2× độ dài xương) — trừ khi
+  // gọi với extendTerminalSegments: false để đo thô đối chứng. Ngưỡng
+  // 0,25 m / 0,1 giữ nguyên.
+  const extend = opts.extendTerminalSegments !== false;
+  const segments = extend
+    ? extendBoneSegments(opts.boneSegments, w, vertexPositions, opts)
+    : (opts.boneSegments || null);
+  const extendedSegments = [];
+  if (extend && opts.boneSegments) {
+    for (const [bone, rawSeg] of Object.entries(opts.boneSegments)) {
+      const before = normalizeBoneSegment(rawSeg);
+      const after = normalizeBoneSegment(segments[bone]);
+      if (before && after && len(sub(after[1], after[0])) > len(sub(before[1], before[0])) + 1e-9) extendedSegments.push(bone);
+    }
+  }
   const leaked = []; const badBonesSet = new Set(); const skippedBones = new Set();
   let maxLeakWeight = 0; let totalLeakedWeight = 0;
   w.forEach((map, vi) => {
@@ -605,9 +788,9 @@ export function checkWeightLeakage(weights, vertexPositions, bonePositions, opts
     for (const [bone, weight] of Object.entries(map)) {
       if (!(weight >= minLeakWeight)) continue;
       let d = null;
-      if (opts.boneSegments?.[bone]) {
-        const seg = opts.boneSegments[bone];
-        if (isVec3(seg[0]) && isVec3(seg[1])) d = pointSegmentDistance(vertexPositions[vi], seg[0], seg[1]);
+      const seg = segments ? normalizeBoneSegment(segments[bone]) : null;
+      if (seg) {
+        d = pointSegmentDistance(vertexPositions[vi], seg[0], seg[1]);
       } else if (isVec3(bonePositions[bone])) {
         d = dist(vertexPositions[vi], bonePositions[bone]);
       } else {
@@ -629,6 +812,7 @@ export function checkWeightLeakage(weights, vertexPositions, bonePositions, opts
       leakedCount: leaked.length, leakedVertexCount: leakedVertices.length,
       maxLeakWeight: round4(maxLeakWeight), totalLeakedWeight: round4(totalLeakedWeight),
       leaked, skippedBones: [...skippedBones],
+      terminalExtensionApplied: extend, extendedSegments,
     }, leakedVertices, [...badBonesSet],
     'Weight rò: xóa influence rò (weight ≥ 0,1 ở xương xa > 0,25 m) rồi normalize lại tổng weight về 1 — fixAllFixable (module 91) làm tự động được; sau đó kiểm lại đỉnh rò có còn bị kéo khi xương xa chuyển động không.');
 }

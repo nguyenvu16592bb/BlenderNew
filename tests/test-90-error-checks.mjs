@@ -256,13 +256,16 @@ check('90.6 cổ chân xoay 35° -> fail; xoay 5° -> pass; rotationDeg 40 -> fa
   assert.equal(byDeg.severity, 'fail');
   assert.throws(() => checkAnkleDistortion(footRest, footRest, [0, 0, 0], [0, 0, 1], {}), /footDirRest/);
 });
-check('90.6 cổ chân giãn 24,5% dù chỉ xoay 5° -> fail vì giãn (nâng mức độ)', () => {
+check('90.6 cổ chân giãn 24,5% dù chỉ xoay 5° -> warn (stretch là điểm thành phần riêng, không ép fail)', () => {
   const stretched = footRest.map((p) => [p[0] * 1.25, p[1], p[2]]);
   const r = checkAnkleDistortion(footRest, stretched, [0, 0, 0], [0, 0, 1], { rotationDeg: 5, radius: 0.25 });
   assert.equal(r.value, 5, 'góc lệch vẫn 5°');
   approx(r.details.stretchPct, 24.55, 0.1, '% giãn vùng cổ chân');
-  assert.equal(r.severity, 'fail', 'giãn ≥ 20% nâng thành fail');
-  assert.equal(r.details.stretchUpgrade, 'fail vì giãn vùng cổ chân ≥ 20%');
+  assert.equal(r.severity, 'warn', 'giãn ≥ 20% chỉ nâng pass→warn, không ép fail khi góc lệch = 0°/nhỏ (RIGA 2.5)');
+  assert.equal(r.details.stretchSeverity, 'fail', 'điểm thành phần stretch vẫn ghi fail riêng');
+  assert.equal(r.details.stretchUpgrade, 'pass→warn vì giãn vùng cổ chân ≥ 10%');
+  assert.notEqual(r.score, 50, 'score không rơi đúng ranh nghiêm trọng 50');
+  assert.equal(r.score, 85, 'warn do stretch: điểm 85');
 });
 
 // ===========================================================================

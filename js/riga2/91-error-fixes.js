@@ -15,6 +15,13 @@
 // Giới hạn thật:
 // - runAllErrorChecks bỏ qua (skipped) kiểm tra nào thiếu dữ liệu đầu
 //   vào, ghi rõ lý do; điểm tổng chỉ tính trên kiểm tra chạy được.
+// RIGA 2.5: thêm điều kiện đủ dữ liệu vùng đo (module 90
+// MIN_REGION_VERTICES_90 = 10): kiểm tra thể tích (vai/hông) skip khi
+// vùng có 0 tam giác; kiểm tra xuyên tâm (gối/cổ chân) skip khi vùng có
+// < 10 đỉnh — không kết luận 100% mất / 0 mm giả. weightLeakage đo trên đoạn xương
+// đã kéo dài terminal (module 90 extendBoneSegments) khi có
+// boneSegments; fixWeightLeakage dùng cùng luật đo để sửa/đo lại khớp
+// nhau. volumeLoss trên mesh hở tối đa warn (module 90).
 // - Sửa weight chỉ sửa BẢNG WEIGHT thuần, không sửa mesh/pose; sau sửa
 //   phải đo lại bằng đúng hàm kiểm tra module 90 (fixAllFixable làm vậy).
 // - Clamp góc xoay là sửa TRIỆU CHỨNG (góc vượt giới hạn), không sửa
@@ -23,6 +30,7 @@
 import {
   ERROR_CHECKS_90,
   PHYSIOLOGICAL_LIMITS_90,
+  MIN_REGION_VERTICES_90,
   checkShoulderCollapse,
   checkElbowPinching,
   checkWristTwist,
@@ -37,6 +45,10 @@ import {
   checkUnexpectedRotation,
   checkBoneInfluence,
   normalizeWeightsInput,
+  normalizeBoneSegment,
+  extendBoneSegments,
+  countVerticesInRegion,
+  countTrianglesInRegion,
 } from './90-error-checks.js';
 
 const round2 = (v) => +v.toFixed(2);
@@ -98,10 +110,34 @@ export function runAllErrorChecks(rig = {}, clip = null, opts = {}) {
     for (const n of names) if (poses[n]) return { name: n, positions: poses[n] };
     return null;
   };
+  const isVec3 = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+  // requireRegionData(region, radiusDefault, label, needTris): điều kiện
+  // đủ dữ liệu vùng đo (RIGA 2.5) — throw để attempt() ghi skipped, không
+  // kết luận 100% mất thể tích / 0 mm trên vùng rỗng.
+  // - Kiểm tra thể tích (vai/hông, tetra fan): đơn vị dữ liệu có nghĩa
+  //   là TAM GIÁC — skip khi 0 tam giác trong vùng (vùng vai fixture
+  //   tốt chỉ có 4 đỉnh nhưng có 2 tam giác nên vẫn đo được, 0% mất).
+  // - Kiểm tra xuyên tâm (gối/cổ chân): skip khi < 10 đỉnh trong vùng
+  //   (0 đỉnh cho 0 mm "pass rỗng" trước đây).
+  const requireRegionData = (region, radiusDefault, label, needTris) => {
+    const r = region || {};
+    if (!isVec3(r.center)) throw new Error(`cần regions.${label}.center.`);
+    const radius = r.radius ?? radiusDefault;
+    if (needTris) {
+      const t = countTrianglesInRegion(rest, indices, r.center, radius);
+      if (t === 0) throw new Error(`vùng ${label} có 0 tam giác — không đo được thể tích, xem như skipped.`);
+      return;
+    }
+    const n = countVerticesInRegion(rest, r.center, radius);
+    if (n < MIN_REGION_VERTICES_90) {
+      throw new Error(`không đủ đỉnh trong vùng ${label} (${n} < ${MIN_REGION_VERTICES_90}) — không kết luận, xem như skipped.`);
+    }
+  };
   attempt('shoulderCollapse', () => {
     const p = poseOf('shoulder90', 'shoulder180');
     if (!p) throw new Error('cần poses.shoulder90 (hoặc shoulder180).');
     const r = regions.shoulder || {};
+    requireRegionData(r, 0.15, 'shoulder', true);
     return checkShoulderCollapse(rest, p.positions, indices, r.center, {
       radius: r.radius, axis: r.axis,
       armAngleDeg: p.name === 'shoulder180' ? 180 : 90,
@@ -129,6 +165,7 @@ export function runAllErrorChecks(rig = {}, clip = null, opts = {}) {
     const p = poseOf('hip90', 'hipSquat');
     if (!p) throw new Error('cần poses.hip90 (hoặc hipSquat).');
     const r = regions.hip || {};
+    requireRegionData(r, 0.18, 'hip', true);
     return checkHipCollapse(rest, p.positions, indices, r.center, {
       radius: r.radius, axis: r.axis,
       legAngleDeg: p.name === 'hipSquat' ? null : 90, pose: p.name,
@@ -138,6 +175,7 @@ export function runAllErrorChecks(rig = {}, clip = null, opts = {}) {
     const p = poseOf('knee90', 'knee120');
     if (!p) throw new Error('cần poses.knee90 (hoặc knee120).');
     const r = regions.knee || {};
+    requireRegionData(r, 0.12, 'knee', false);
     return checkKneePinching(rest, p.positions, r.center, r.axis || [0, 0, 1], {
       radius: r.radius, bendAngleDeg: p.name === 'knee120' ? 120 : 90,
       limbDir: r.limbDir, bendDir: r.bendDir,
@@ -147,6 +185,7 @@ export function runAllErrorChecks(rig = {}, clip = null, opts = {}) {
     const p = poseOf('ankle');
     if (!p) throw new Error('cần poses.ankle.');
     const r = regions.ankle || {};
+    requireRegionData(r, 0.1, 'ankle', false);
     return checkAnkleDistortion(rest, p.positions, r.center, r.axis || [0, 0, 1], {
       radius: r.radius,
       footDirRest: r.footDirRest, footDirDeformed: r.footDirDeformed,
@@ -274,9 +313,14 @@ export function fixWeightLeakage(weights, vertexPositions, bonePositions, opts =
   const minLeakWeight = opts.minLeakWeight ?? 0.1;
   const out = w.map((m) => ({ ...m }));
   let removedInfluences = 0; const removedVertices = new Set(); let reassignedVertices = 0;
+  // Cùng luật đo với checkWeightLeakage (RIGA 2.5): đo tới đoạn xương đã
+  // kéo dài terminal tới extent mesh (chấp nhận cả dạng {head, tail}).
+  const segments = opts.extendTerminalSegments === false
+    ? (opts.boneSegments || null)
+    : extendBoneSegments(opts.boneSegments, w, vertexPositions, opts);
   const segDist = (p, bone) => {
-    const seg = opts.boneSegments?.[bone];
-    if (seg && Array.isArray(seg[0]) && Array.isArray(seg[1])) {
+    const seg = segments ? normalizeBoneSegment(segments[bone]) : null;
+    if (seg) {
       const ab = [seg[1][0] - seg[0][0], seg[1][1] - seg[0][1], seg[1][2] - seg[0][2]];
       const denom = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2 || 1;
       const t = Math.min(1, Math.max(0, ((p[0] - seg[0][0]) * ab[0] + (p[1] - seg[0][1]) * ab[1] + (p[2] - seg[0][2]) * ab[2]) / denom));

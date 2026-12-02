@@ -1087,6 +1087,7 @@ let mixer = null, rigGroup = null, clock = null, threeClip = null, plainClip = n
 let skeletonHelper = null, gridHelper = null;
 const importedClipsByName = {};   // tên clip import (THREE.AnimationClip) -> clip
 const boneRest = new Map();       // tên xương -> quaternion rest (để FK Reset)
+const boneRestPos = new Map();    // tên xương -> vị trí local lúc nạp (để reset pose về rest hoàn toàn, RIGA 2.5)
 let rafId = 0, lastFpsT = 0, frames = 0;
 
 function setEngineStatus(msg) { $('engineStatus').textContent = msg; }
@@ -1193,8 +1194,8 @@ function loadDemoRig() {
   setText('planHeight', `${data.heightM} m`);
   setText('planBones', data.bones.length);
   setText('planChains', Object.keys(profileForPlan(state.planId).ikChains || {}).length || '—');
-  boneRest.clear();
-  rigGroup.traverse((o) => { if (o.isBone) boneRest.set(o.name, o.quaternion.clone()); });
+  boneRest.clear(); boneRestPos.clear();
+  rigGroup.traverse((o) => { if (o.isBone) { boneRest.set(o.name, o.quaternion.clone()); boneRestPos.set(o.name, o.position.clone()); } });
   setStatus(`Đã nạp demo rig ${data.label} (${data.bones.length} bones).`);
   refreshBoneLists(); renderIkChains(); refreshControlRig(); refreshDashboard();
   refreshNewPanels(); sessionWeightData = null; sessionBinding = null; refreshWeightPanel();
@@ -2145,8 +2146,8 @@ async function importGlbFile(file) {
     if (!rigGroup) throw new Error('File không có scene.');
     rigGroup.name = rigGroup.name || file.name.replace(/\.(glb|gltf)$/i, '');
     scene.add(rigGroup);
-    boneRest.clear();
-    rigGroup.traverse((o) => { if (o.isBone) boneRest.set(o.name, o.quaternion.clone()); });
+    boneRest.clear(); boneRestPos.clear();
+    rigGroup.traverse((o) => { if (o.isBone) { boneRest.set(o.name, o.quaternion.clone()); boneRestPos.set(o.name, o.position.clone()); } });
     skeletonHelper = new THREE.SkeletonHelper(rigGroup);
     state.skeletonVisible = true;
     scene.add(skeletonHelper);
@@ -4393,6 +4394,249 @@ async function boot() {
         const binding = mods.skin.bindMeshToArmature({ positions: md.positions, indices: md.indices }, skel, { weights });
         return { md, prof, skel, weights, binding, bonePositions: bonePosMap24x(skel), boneSegments: boneSegments24x(skel) };
       };
+      // --- Rig import cho nút 99 (RIGA 2.5) ---
+      // Vấn đề cũ: nút 99 đo trên part lớn nhất (Robot: Torso 1.344 đỉnh,
+      // KHÔNG CÓ CHÂN) + skeleton profile 1,8 m đặt lên mesh 1,5 m + thiếu
+      // regions/spine/pairs/boneNames/bonePositions/boneSegments nên 7/12
+      // kiểm tra skipped mà UI vẫn báo "3 pass / 1 fail". Rig mới:
+      //  (1) gộp TOÀN BỘ part của GLB thành 1 mesh đo (Robot: 7.214 đỉnh);
+      //  (2) skeleton THẬT của GLB map về tên profile qua canonicalBoneName
+      //      (module 19, đã có alias CesiumMan leg_joint_*/Skeleton_*),
+      //      L/R lấy theo vị trí X THẬT của xương GLB — không dùng khung
+      //      profile 1,8 m cho tâm vùng đo; xương profile không có trong
+      //      GLB thì lấy vị trí profile đã scale theo cao mesh thật;
+      //  (3) weight THẬT từ SkinnedMesh (đổi tên xương về canonical, gộp
+      //      trùng rồi chuẩn hoá về 1); đỉnh không có skin thật thì bù
+      //      bằng bind distance (module 96) trên skeleton tuyệt đối;
+      //  (4) binding module 29 trên skeleton TƯƠNG ĐỐI (module 29 cộng
+      //      parent nên skeleton tuyệt đối sẽ bị double-count) — vị trí
+      //      tuyệt đối chỉ dùng cho regions/spine/bonePositions/segments.
+      const mergedMeshData24x = () => {
+        const ms = [];
+        if (rigGroup) rigGroup.traverse((o) => { if (o.isMesh && o?.geometry?.attributes?.position) ms.push(o); });
+        if (!ms.length) return null;
+        const positions = []; const indices = []; const parts = [];
+        let minY = Infinity, maxY = -Infinity, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        for (const m of ms) {
+          const wp = worldPosFloat24x(m);
+          const offset = positions.length;
+          for (let i = 0; i < wp.length; i += 3) {
+            const p = [+wp[i].toFixed(6), +wp[i + 1].toFixed(6), +wp[i + 2].toFixed(6)];
+            positions.push(p);
+            if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
+            if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
+            if (p[2] < minZ) minZ = p[2]; if (p[2] > maxZ) maxZ = p[2];
+          }
+          const idx = m.geometry.index ? Array.from(m.geometry.index.array) : null;
+          if (idx) for (const vi of idx) indices.push(vi + offset);
+          else for (let vi = 0; vi < wp.length / 3; vi++) indices.push(offset + vi);
+          parts.push({ name: m.name || 'mesh', mesh: m, offset, vertexCount: wp.length / 3 });
+        }
+        return {
+          positions, indices, parts,
+          vertexCount: positions.length,
+          bbox: { min: [minX, minY, minZ], max: [maxX, maxY, maxZ] },
+          heightM: maxY - minY, centerX: (minX + maxX) / 2, centerZ: (minZ + maxZ) / 2, minY,
+        };
+      };
+      const canonicalSkeleton24x = (merged) => {
+        const prof = profileForPlan(state.planId);
+        const skelProf = profileSkel24x();
+        if (!skelProf) return { error: 'Không tạo được skeleton dữ liệu (module 27 chưa nạp).' };
+        const profAbs = {};
+        for (const b of skelProf.bones) profAbs[b.name] = [...b.pos];
+        const profH = prof.heightM || 1.8;
+        const s = merged.heightM > 0 ? merged.heightM / profH : 1;
+        // Xương GLB thật: lấy skeleton của part có skin đầu tiên (Robot:
+        // chỉ tay có skin; CesiumMan: mesh duy nhất có skin).
+        let realBones = null;
+        for (const part of merged.parts) {
+          const sk = skelFromMesh24x({ mesh: part.mesh });
+          if (sk?.bones?.length) { realBones = sk.bones; break; }
+        }
+        const canon = mods.retarget?.canonicalBoneName || null;
+        const byCanon = {};
+        if (realBones && canon) {
+          for (const b of realBones) {
+            const c = canon(b.name);
+            if (!c || !profAbs[c]) continue;
+            (byCanon[c] = byCanon[c] || []).push(b);
+          }
+        }
+        const absPos = {};
+        let mappedCount = 0;
+        for (const name of Object.keys(profAbs)) {
+          const cands = byCanon[name] || [];
+          if (cands.length) {
+            // Nhiều xương GLB map về 1 tên profile (Robot Body/Abdomen/
+            // Hips -> hips): chọn xương gần vị trí profile đã scale nhất.
+            const fallback = [merged.centerX + profAbs[name][0] * s, merged.minY + profAbs[name][1] * s, merged.centerZ + profAbs[name][2] * s];
+            let best = cands[0]; let bestD = Infinity;
+            for (const c of cands) {
+              const d = Math.hypot(c.pos[0] - fallback[0], c.pos[1] - fallback[1], c.pos[2] - fallback[2]);
+              if (d < bestD) { bestD = d; best = c; }
+            }
+            absPos[name] = [...best.pos];
+            mappedCount++;
+          } else {
+            absPos[name] = [merged.centerX + profAbs[name][0] * s, merged.minY + profAbs[name][1] * s, merged.centerZ + profAbs[name][2] * s];
+          }
+        }
+        const byName = new Map(prof.bones.map((b) => [b.name, b]));
+        const relBones = prof.bones.map((b) => {
+          const parentAbs = b.parent && absPos[b.parent] ? absPos[b.parent] : [0, 0, 0];
+          const p = absPos[b.name];
+          return { ...b, pos: [p[0] - parentAbs[0], p[1] - parentAbs[1], p[2] - parentAbs[2]] };
+        });
+        const absBones = prof.bones.map((b) => ({ ...b, pos: [...absPos[b.name]] }));
+        const syntheticProfile = { ...prof, bones: relBones };
+        return {
+          profile: syntheticProfile, prof,
+          skelRel: { bones: relBones }, skelAbs: { bones: absBones },
+          absPos, scale: s, heightM: merged.heightM,
+          mappedCount, totalCanonical: Object.keys(profAbs).length,
+          realBoneCount: realBones ? realBones.length : 0,
+          boneNames: prof.bones.map((b) => b.name),
+        };
+      };
+      const mergedWeights24x = (merged, canonSkel) => {
+        const canon = mods.retarget?.canonicalBoneName || null;
+        const weights = {};
+        let realVertexCount = 0;
+        for (const part of merged.parts) {
+          const m = part.mesh; const g = m.geometry;
+          const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+          if (!si || !sw || !m.skeleton?.bones?.length) continue;
+          const names = m.skeleton.bones.map((b) => b.name);
+          for (let vi = 0; vi < si.count; vi++) {
+            const w = {};
+            for (let k = 0; k < 4; k++) {
+              const bi = si.array[vi * 4 + k]; const val = sw.array[vi * 4 + k];
+              if (!(val > 0) || !names[bi]) continue;
+              const c = canon ? canon(names[bi]) : null;
+              const key = c || names[bi];
+              w[key] = (w[key] || 0) + val;
+            }
+            if (!Object.keys(w).length) continue;
+            const sum = Object.values(w).reduce((a, b) => a + b, 0);
+            if (sum <= 0) continue;
+            const out = {};
+            for (const [b, v] of Object.entries(w)) out[b] = +(v / sum).toFixed(6);
+            weights[String(part.offset + vi)] = out;
+            realVertexCount++;
+          }
+        }
+        return { weights, realVertexCount };
+      };
+      // RIGA 2.5 — đưa rig viewport về rest pose TRƯỚC KHI đo: các nút áp
+      // tư thế (module 99) / clip đang phát xoay xương viewport; merged mesh
+      // (matrixWorld của part gắn xương) + skeleton thật (getWorldPosition)
+      // đều đọc từ pose HIỆN TẠI, trong khi nút 99 phải đo trên rest rig.
+      // Không reset thì CesiumMan đo 9/12 + 1 fail (khung squat ↔ mesh rest
+      // lệch nhau), Robot cao mesh 4,534 m thay vì 4,461 m. Reset = trả lại
+      // quaternion + vị trí local đã lưu lúc nạp (boneRest/boneRestPos),
+      // xương thêm sau khi nạp (module 106) không có entry thì giữ nguyên.
+      const resetRigToRest24x = () => {
+        try { stopPlayback(); } catch { /* chưa có mixer */ }
+        let n = 0;
+        for (const b of collectBoneObjects()) {
+          const q = boneRest.get(b.name); const p = boneRestPos.get(b.name);
+          if (q) { b.quaternion.copy(q); n++; }
+          if (p) b.position.copy(p);
+        }
+        if (rigGroup) rigGroup.updateMatrixWorld(true);
+        return n;
+      };
+      const importRig99 = () => {
+        if (!mods.skinBind96?.bind) return { error: 'Module 96 chưa nạp — không bind được weight.' };
+        if (!mods.skin?.bindMeshToArmature) return { error: 'Module 29 chưa nạp — không bind được.' };
+        // Reset TRƯỚC khi gộp mesh: matrixWorld của part gắn xương cũng đọc
+        // từ pose hiện tại, gộp sau reset mới đúng khung rest.
+        const resetBones = resetRigToRest24x();
+        const merged = mergedMeshData24x();
+        if (!merged) return { error: 'Chưa import GLB có mesh — bấm tab Model Import trước.' };
+        const cs = canonicalSkeleton24x(merged);
+        if (cs.error) return cs;
+        const need99 = ['hips', 'spine', 'chest', 'neck', 'upperLeg_L', 'lowerLeg_L', 'foot_L', 'toe_L', 'upperLeg_R', 'lowerLeg_R', 'foot_R', 'toe_R'];
+        if (need99.some((n) => !cs.absPos[n])) return { error: 'Plan hiện tại không có đủ xương chân (nút 99 cần plan human) — chuyển plan về human rồi chạy lại.' };
+        const mw = mergedWeights24x(merged, cs);
+        let weights;
+        if (mw.realVertexCount === merged.vertexCount) {
+          weights = mw.weights;
+        } else {
+          const b = mods.skinBind96.bind({ positions: merged.positions, indices: merged.indices }, cs.skelAbs, 'distance');
+          weights = b.weights || b;
+          for (const [vi, w] of Object.entries(mw.weights)) weights[vi] = w;
+        }
+        const binding = mods.skin.bindMeshToArmature({ positions: merged.positions, indices: merged.indices }, cs.skelRel, { weights });
+        const absPos = cs.absPos;
+        const region = (bone, radius, extra = {}) => ({ center: [...absPos[bone]], axis: [1, 0, 0], radius, ...extra });
+        const footDir = (side) => {
+          const f = absPos[`foot_${side}`], t = absPos[`toe_${side}`];
+          const d = [t[0] - f[0], t[1] - f[1], t[2] - f[2]];
+          const l = Math.hypot(...d) || 1;
+          return [d[0] / l, d[1] / l, d[2] / l];
+        };
+        const regions = {
+          shoulder: region('shoulder_L', 0.15),
+          shoulder_L: region('shoulder_L', 0.15), shoulder_R: region('shoulder_R', 0.15),
+          elbow: region('lowerArm_L', 0.12),
+          elbow_L: region('lowerArm_L', 0.12), elbow_R: region('lowerArm_R', 0.12),
+          hip: region('upperLeg_L', 0.18),
+          hip_L: region('upperLeg_L', 0.18), hip_R: region('upperLeg_R', 0.18),
+          knee: region('lowerLeg_L', 0.12),
+          knee_L: region('lowerLeg_L', 0.12), knee_R: region('lowerLeg_R', 0.12),
+          ankle: region('foot_L', 0.1, { footDirRest: footDir('L') }),
+          ankle_L: region('foot_L', 0.1, { footDirRest: footDir('L') }),
+          ankle_R: region('foot_R', 0.1, { footDirRest: footDir('R') }),
+        };
+        const dom = {};
+        for (const [vi, w] of Object.entries(weights)) {
+          const top = Object.entries(w).sort((a, b) => b[1] - a[1])[0];
+          if (!top) continue;
+          (dom[top[0]] = dom[top[0]] || []).push(+vi);
+        }
+        const pair = (a, b) => ({
+          regionA: { name: a, vertices: dom[a] || [] },
+          regionB: { name: b, vertices: dom[b] || [] },
+        });
+        const boneSegments = {};
+        const byName = new Map(cs.profile.bones.map((b) => [b.name, b]));
+        for (const b of cs.profile.bones) {
+          const kids = cs.profile.bones.filter((c) => c.parent === b.name);
+          let tail;
+          if (kids.length) tail = [...absPos[kids[0].name]];
+          else if (b.parent && absPos[b.parent]) {
+            const p = absPos[b.parent]; const h = absPos[b.name];
+            tail = [h[0] + (h[0] - p[0]), h[1] + (h[1] - p[1]), h[2] + (h[2] - p[2])];
+          } else tail = [absPos[b.name][0], absPos[b.name][1] - 0.1, absPos[b.name][2]];
+          boneSegments[b.name] = [[...absPos[b.name]], tail];
+        }
+        const rig = {
+          profile: cs.profile,
+          mesh: { positions: merged.positions, indices: merged.indices },
+          binding, weights, method: 'dqs',
+          regions,
+          spine: { rest: ['hips', 'spine', 'chest', 'neck'].map((n) => [...absPos[n]]) },
+          intersectionPairs: [pair('upperLeg_L', 'upperLeg_R'), pair('lowerLeg_L', 'lowerLeg_R'), pair('foot_L', 'foot_R')],
+          volumeRegions: [
+            { name: 'hip_L', center: [...absPos.upperLeg_L], axis: [1, 0, 0], radius: 0.18 },
+            { name: 'knee_L', center: [...absPos.lowerLeg_L], axis: [1, 0, 0], radius: 0.12 },
+          ],
+          boneNames: cs.boneNames, bonePositions: Object.fromEntries(Object.entries(absPos).map(([k, v]) => [k, [...v]])),
+          boneSegments,
+        };
+        return {
+          rig, merged, cs,
+          meta: {
+            vertexCount: merged.vertexCount, partCount: merged.parts.length,
+            heightM: merged.heightM, scale: cs.scale,
+            mappedBones: cs.mappedCount, totalBones: cs.totalCanonical,
+            realBoneCount: cs.realBoneCount, realWeightVertices: mw.realVertexCount,
+            resetBones,
+          },
+        };
+      };
       const needMod = (P, key, label) => {
         if (!mods[key]) { P.say(`Module ${label} chưa nạp — kiểm mục MODULES.`); return false; }
         return true;
@@ -4805,12 +5049,23 @@ async function boot() {
           if (!needMod(P, 'extremeLeg99', '99')) return;
           P.say('Đang deform + chạy 10 tư thế × 12 kiểm tra (có thể mất vài giây)…');
           await new Promise((r) => setTimeout(r, 10));
-          const pr = profileRig24x();
-          if (pr.error) { P.say(pr.error); return; }
-          const rig = { profile: pr.prof, mesh: { positions: pr.md.positions, indices: pr.md.indices }, binding: pr.binding, weights: pr.weights, method: 'dqs' };
+          // RIGA 2.5: đo trên rig import thật (mesh toàn thân gộp + skeleton
+          // thật đã chuẩn hoá + weight thật), truyền đủ regions/spine/
+          // pairs/boneNames/bonePositions/boneSegments nên 12/12 kiểm tra
+          // chạy được khi rig đủ dữ liệu. Ngưỡng 90 giữ nguyên (không nới).
+          const ir = importRig99();
+          if (ir.error) { P.say(ir.error); return; }
+          const { rig, meta } = ir;
           const all = mods.extremeLeg99.runAllExtremeLegPoses(rig, { onProgress: (p) => { P.say(`Đang kiểm ${p.index + 1}/10: ${p.poseName}…`); } });
-          const lines = (all.results || []).map((r) => `  ${r.verdict} ${r.poseName || r.id}: ${r.passed ?? '?'} pass / ${r.failed ?? '?'} fail`).join('\n');
-          P.say(`Extreme Leg Pose: ${all.passedCount} tư thế ĐẠT / ${all.failedCount} KHÔNG ĐẠT (tổng ${all.total})\n${lines}`);
+          const lines = (all.results || []).map((r) => {
+            const v = r.verdictDetail || {};
+            const ran = r.ranCount ?? (12 - (r.skipped ?? 0));
+            return `  ${r.verdict} ${r.poseName || r.id}: ${r.passed ?? '?'} pass / ${r.warned ?? '?'} warn / ${r.failed ?? '?'} fail / ${r.skipped ?? '?'} skipped (chạy ${ran}/12) · điểm ${r.totalScore ?? '—'}${v.complete === false ? ' · THIẾU DỮ LIỆU' : ''}`;
+          }).join('\n');
+          const overall = all.verdicts?.overallVerdict || (all.failedCount ? 'KHÔNG ĐẠT' : 'ĐẠT');
+          P.say(`Extreme Leg Pose: ${all.passedCount} tư thế ĐẠT / ${all.failedCount} KHÔNG ĐẠT / ${all.verdicts?.incompleteCount ?? 0} CHƯA ĐỦ DỮ LIỆU (tổng ${all.total}) — kết luận chung: ${overall}\n`
+            + `Mesh đo: toàn thân gộp ${meta.partCount} part, ${meta.vertexCount} đỉnh (không chỉ part lớn nhất) · cao mesh ${meta.heightM.toFixed(3)} m (profile 1,8 m → scale ${meta.scale.toFixed(3)}) · skeleton thật: ${meta.mappedBones}/${meta.totalBones} xương profile map được từ GLB (${meta.realBoneCount} xương GLB) · weight thật: ${meta.realWeightVertices}/${meta.vertexCount} đỉnh (còn lại bind distance)${meta.resetBones ? ` · đã đưa ${meta.resetBones} xương viewport về rest pose trước khi đo (tư thế/clip đang chạy không làm lệch số đo)` : ''}\n`
+            + `Ngưỡng đang dùng (module 90, không đổi): hip/shoulderCollapse warn 10%/fail 20% · knee/elbowPinching 5/15 mm · ankle 15°/30° (+stretch là điểm thành phần riêng) · spineStretch 5%/10% · volumeLoss 5%/15% (mesh hở tối đa warn) · meshIntersection 1/5 đỉnh · weightLeakage 1/10 đỉnh (0,25 m + weight ≥ 0,1, đoạn terminal kéo tới extent mesh) · unexpectedRotation 0°/10° · boneInfluence 1/10 lỗi · nghiêm trọng = fail VÀ score < 50\n${lines}`);
         });
         mounted24x.push('99-extremeleg:OK');
       } catch (err) { mounted24x.push(`99-extremeleg:ERR ${err.message}`); }

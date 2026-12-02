@@ -34,9 +34,13 @@
 // một kiểm tra là nghiêm trọng khi severity === 'fail' VÀ score < 50
 // (fail nhẹ 50–60 điểm = vượt ngưỡng fail nhưng chưa sập: ghi nhận,
 // không kết luận KHÔNG ĐẠT một mình nó). Tư thế ĐẠT khi KHÔNG có kiểm
-// tra nghiêm trọng nào trong số kiểm tra đã chạy; KHÔNG ĐẠT khi có ít
-// nhất 1 kiểm tra nghiêm trọng. Ngưỡng 50 là quy ước của cửa sổ này
-// (ghi rõ ở đây + docs), không phải ngưỡng của module 90.
+// tra nghiêm trọng nào trong số kiểm tra đã chạy VÀ chạy đủ 12 kiểm tra.
+// RIGA 2.5 — trạng thái thứ 3 "CHƯA ĐỦ DỮ LIỆU": skipped > 0 và không
+// có kiểm tra nghiêm trọng thì KHÔNG kết luận ĐẠT (trước đây skipped bị
+// giấu nên rig import thiếu 7/12 kiểm tra vẫn hiển thị như chỉ có 1 fail).
+// Tư thế KHÔNG ĐẠT khi có ít nhất 1 kiểm tra nghiêm trọng. Ngưỡng 50 là
+// quy ước của cửa sổ này (ghi rõ ở đây + docs), không phải ngưỡng của
+// module 90.
 //
 // Cách đo xẹp/biến dạng quanh khớp ở tư thế NHIỀU khớp (quan trọng):
 // module 90 đo xẹp xuyên tâm / thể tích vùng quanh khớp CỐ ĐỊNH
@@ -729,16 +733,25 @@ export function verdictForPose(poseCheck) {
   const failChecks = poseCheck.checks
     .filter((c) => !c.skipped && c.severity === 'fail')
     .map((c) => ({ id: c.id, name: c.name, value: c.value, unit: c.unit, score: c.score, severe: isSevereCheck(c) }));
-  const verdict = severeChecks.length === 0 ? 'ĐẠT' : 'KHÔNG ĐẠT';
+  const skippedChecks = poseCheck.checks
+    .filter((c) => c.skipped)
+    .map((c) => ({ id: c.id, name: c.name, note: c.details?.note || '' }));
+  // RIGA 2.5: 3 trạng thái — ĐẠT (đủ 12 + không severe), CHƯA ĐỦ DỮ LIỆU
+  // (skipped > 0 và không severe), KHÔNG ĐẠT (có severe).
+  const verdict = severeChecks.length > 0
+    ? 'KHÔNG ĐẠT'
+    : poseCheck.skipped > 0 ? 'CHƯA ĐỦ DỮ LIỆU' : 'ĐẠT';
   return {
     poseId: poseCheck.poseId, poseName: poseCheck.poseName,
     verdict, complete: poseCheck.skipped === 0,
+    incomplete: poseCheck.skipped > 0,
     totalScore: poseCheck.totalScore, grade: poseCheck.grade,
     passed: poseCheck.passed, warned: poseCheck.warned, failed: poseCheck.failed,
     skipped: poseCheck.skipped,
-    severeChecks, failChecks,
+    severeChecks, failChecks, skippedChecks,
     summary: `${poseCheck.poseName}: ${verdict} — ${poseCheck.passed} pass / ${poseCheck.warned} warn / ${poseCheck.failed} fail / ${poseCheck.skipped} skipped`
-      + (severeChecks.length ? ` — lỗi nghiêm trọng: ${severeChecks.map((s) => `${s.name} (${s.value} ${s.unit}, ${s.score} điểm)`).join('; ')}` : ' — không có lỗi nghiêm trọng'),
+      + (severeChecks.length ? ` — lỗi nghiêm trọng: ${severeChecks.map((s) => `${s.name} (${s.value} ${s.unit}, ${s.score} điểm)`).join('; ')}` : ' — không có lỗi nghiêm trọng')
+      + (severeChecks.length === 0 && poseCheck.skipped > 0 ? ` — thiếu dữ liệu: ${skippedChecks.map((s) => s.id).join(', ')}` : ''),
   };
 }
 // verdictExtremeLegPose(poseResults): bảng kết luận tất cả tư thế.
@@ -753,17 +766,22 @@ export function verdictExtremeLegPose(poseResults) {
     ? r.verdictDetail : verdictForPose(r)));
   const passedPoses = perPose.filter((p) => p.verdict === 'ĐẠT').map((p) => p.poseId);
   const failedPoses = perPose.filter((p) => p.verdict === 'KHÔNG ĐẠT').map((p) => p.poseId);
+  const incompletePoses = perPose.filter((p) => p.verdict === 'CHƯA ĐỦ DỮ LIỆU').map((p) => p.poseId);
   const severeByPose = {};
   for (const p of perPose) {
     if (p.severeChecks.length) severeByPose[p.poseId] = p.severeChecks.map((s) => s.id);
   }
   return {
-    perPose, passedPoses, failedPoses,
-    passedCount: passedPoses.length, failedCount: failedPoses.length, total: perPose.length,
-    overallVerdict: failedPoses.length === 0 ? 'ĐẠT' : 'KHÔNG ĐẠT',
+    perPose, passedPoses, failedPoses, incompletePoses,
+    passedCount: passedPoses.length, failedCount: failedPoses.length,
+    incompleteCount: incompletePoses.length, total: perPose.length,
+    overallVerdict: failedPoses.length > 0
+      ? 'KHÔNG ĐẠT'
+      : incompletePoses.length > 0 ? 'CHƯA ĐỦ DỮ LIỆU' : 'ĐẠT',
     severeByPose,
     summary: `Extreme Leg Pose: ${passedPoses.length}/${perPose.length} tư thế ĐẠT`
-      + (failedPoses.length ? ` — KHÔNG ĐẠT: ${failedPoses.join(', ')}` : ' — mọi tư thế đều không có biến dạng nghiêm trọng'),
+      + (failedPoses.length ? ` — KHÔNG ĐẠT: ${failedPoses.join(', ')}` : ' — mọi tư thế đều không có biến dạng nghiêm trọng')
+      + (incompletePoses.length ? ` — CHƯA ĐỦ DỮ LIỆU: ${incompletePoses.join(', ')}` : ''),
   };
 }
 // fixAndRecheckExtremeLegPose(rig, poseResult, checkResult, opts): sửa
@@ -914,7 +932,7 @@ export function exportExtremeLegReport(allResults, opts = {}) {
   lines.push('BÁO CÁO EXTREME LEG POSE — 12 KIỂM TRA 10.3 TRÊN 10 TƯ THẾ CHÂN CỰC HẠN');
   lines.push('='.repeat(72));
   lines.push(verdicts.summary);
-  lines.push(`Tiêu chuẩn: ĐẠT = không có kiểm tra nghiêm trọng (fail VÀ score < ${SEVERE_SCORE_THRESHOLD_99}).`);
+  lines.push(`Tiêu chuẩn: ĐẠT = không có kiểm tra nghiêm trọng (fail VÀ score < ${SEVERE_SCORE_THRESHOLD_99}) VÀ chạy đủ 12 kiểm tra; CHƯA ĐỦ DỮ LIỆU = có kiểm tra skipped và không có lỗi nghiêm trọng.`);
   lines.push('');
   lines.push('BẢNG TỔNG HỢP (tư thế × 12 lỗi: P=pass, W=warn, F=fail, S=skipped)');
   const short = { shoulderCollapse: 'SHO', elbowPinching: 'ELB', wristTwist: 'WRI', hipCollapse: 'HIP', kneePinching: 'KNE', ankleDistortion: 'ANK', spineStretch: 'SPI', volumeLoss: 'VOL', meshIntersection: 'INT', weightLeakage: 'LEK', unexpectedRotation: 'ROT', boneInfluence: 'INF' };

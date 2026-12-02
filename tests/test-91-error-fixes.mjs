@@ -128,7 +128,7 @@ const rigGood = {
 // ===========================================================================
 // runAllErrorChecks
 // ===========================================================================
-check('91 runAll rig lỗi: đủ 12 kiểm tra, 3 pass / 1 warn / 8 fail / 0 skipped, điểm 54,76 hạng D', () => {
+check('91 runAll rig lỗi: đủ 12 kiểm tra, 3 pass / 2 warn / 7 fail / 0 skipped, điểm 58,8 hạng D (volumeLoss fail 27,12% -> warn vì mesh ống HỞ, RIGA 2.5)', () => {
   const r = runAllErrorChecks(rigBad, clipBad);
   assert.equal(r.checks.length, 12, 'đủ 12 kiểm tra');
   assert.deepEqual(r.checks.map((c) => c.id), [
@@ -137,33 +137,39 @@ check('91 runAll rig lỗi: đủ 12 kiểm tra, 3 pass / 1 warn / 8 fail / 0 sk
     'weightLeakage', 'unexpectedRotation', 'boneInfluence',
   ]);
   assert.equal(r.passed, 3);
-  assert.equal(r.warned, 1);
-  assert.equal(r.failed, 8);
+  assert.equal(r.warned, 2);
+  assert.equal(r.failed, 7);
   assert.equal(r.skipped, 0);
   assert.equal(r.ranCount, 12);
-  approx(r.totalScore, 54.76, 0.01, 'điểm tổng rig lỗi');
+  approx(r.totalScore, 58.8, 0.01, 'điểm tổng rig lỗi');
   assert.equal(r.grade, 'D');
   assert.equal(r.worst.id, 'unexpectedRotation', 'tệ nhất: xoay bất ngờ 0 điểm');
   assert.equal(r.worst.score, 0);
-  assert.ok(r.summary.includes('3 pass / 1 warn / 8 fail / 0 skipped'), `summary: ${r.summary}`);
+  assert.ok(r.summary.includes('3 pass / 2 warn / 7 fail / 0 skipped'), `summary: ${r.summary}`);
   const byId = Object.fromEntries(r.checks.map((c) => [c.id, c]));
   approx(byId.shoulderCollapse.value, 28.4314, 0.01, 'vai mất 28,43%');
   assert.equal(byId.elbowPinching.severity, 'pass', 'gập quanh [0,0,0] trên fixture vai là xoay cứng vùng weight 1 -> xẹp 0, pass là đúng');
   assert.equal(byId.elbowPinching.value, 0);
   approx(byId.volumeLoss.value, 27.121, 0.01, 'thể tích co 0,9× mất 27,12%');
+  assert.equal(byId.volumeLoss.severity, 'warn', 'mesh ống hở nên volumeLoss tối đa warn (RIGA 2.5)');
+  assert.equal(byId.volumeLoss.score, 60);
+  assert.equal(byId.volumeLoss.details.watertight, false);
+  assert.equal(byId.volumeLoss.details.openMeshNote, 'mesh hở — số chỉ tham khảo');
   assert.equal(byId.weightLeakage.value, 12);
   assert.equal(byId.unexpectedRotation.value, 20);
   console.log(`  (runAll rig lỗi: ${r.summary})`);
 });
-check('91 runAll rig tốt: 12 pass, điểm 99,72 hạng A (cổ tay 20° pass nhưng điểm vùng 96,67)', () => {
+check('91 runAll rig tốt: 11 pass / 1 warn, điểm 98,47 hạng A (volumeLoss warn vì mesh ống HỞ dù mất 0%, RIGA 2.5)', () => {
   const r = runAllErrorChecks(rigGood, clipGood);
-  assert.equal(r.passed, 12);
-  assert.equal(r.warned, 0);
+  assert.equal(r.passed, 11);
+  assert.equal(r.warned, 1);
   assert.equal(r.failed, 0);
   assert.equal(r.skipped, 0);
-  approx(r.totalScore, 99.72, 0.01, 'điểm tổng rig tốt');
+  approx(r.totalScore, 98.47, 0.01, 'điểm tổng rig tốt');
   assert.equal(r.grade, 'A');
-  assert.ok(r.checks.every((c) => c.severity === 'pass'), 'mọi kiểm tra pass');
+  assert.equal(r.checks.find((c) => c.id === 'volumeLoss').severity, 'warn', 'mesh hở -> volumeLoss warn dù mất 0%');
+  assert.equal(r.checks.find((c) => c.id === 'volumeLoss').score, 85);
+  assert.ok(r.checks.filter((c) => c.id !== 'volumeLoss').every((c) => c.severity === 'pass'), '11 kiểm tra còn lại pass');
   assert.ok(r.checks.every((c) => c.skipped === false), 'không skipped');
 });
 check('91 runAll rig rỗng: 12 skipped, điểm tổng null, hạng —, không crash', () => {
@@ -300,14 +306,14 @@ check('91 fixAllFixable thiếu context: loại lỗi ghi unfixed với lý do, 
   assert.equal(out.afterScore, null);
   assert.equal(out.scoreDelta, null);
 });
-check('91 fixAllFixable rig tốt: không sửa gì, fixed rỗng, unfixed rỗng', () => {
+check('91 fixAllFixable rig tốt: không sửa gì, fixed rỗng, unfixed chỉ còn volumeLoss (warn do mesh hở, RIGA 2.5)', () => {
   const results = runAllErrorChecks(rigGood, clipGood);
   const out = fixAllFixable(results, {
     weights: rigGood.weights, clip: clipGood,
     boneNames: ['nearBone'], bonePositions: leakBones, vertexPositions: leakPos,
   });
   assert.equal(out.fixed.length, 0, 'rig tốt pass hết -> không sửa gì');
-  assert.equal(out.unfixed.length, 0, 'không có loại lỗi nào để ghi hướng dẫn');
+  assert.deepEqual(out.unfixed.map((u) => u.id), ['volumeLoss'], 'chỉ volumeLoss warn (mesh hở) còn lại để ghi hướng dẫn');
 });
 
 // ===========================================================================
@@ -318,24 +324,26 @@ check('91 exportErrorReport text: đủ 12 dòng kiểm tra + điểm tổng + h
   const text = exportErrorReport(results);
   assert.equal(typeof text, 'string');
   assert.ok(text.includes('PHA 10.3'), 'có tiêu đề pha');
-  assert.ok(text.includes('54.76/100'), 'có điểm tổng');
+  assert.ok(text.includes('58.8/100'), 'có điểm tổng');
   assert.ok(text.includes('hạng D'), 'có hạng');
   assert.ok(text.includes('[FAIL] Unexpected Rotation: 20 °'), 'có dòng fail xoay bất ngờ');
   assert.ok(text.includes('[FAIL] Shoulder Collapse: 28.4314 %'), 'có dòng fail vai');
+  assert.ok(text.includes('[WARN] Volume Loss: 27.121 %'), 'volumeLoss warn (mesh hở) thay vì fail');
   assert.ok(text.includes('[PASS] Bone Influence Errors: 0 lỗi'), 'có dòng pass influence');
   assert.ok(text.includes('Sửa:'), 'mỗi kiểm tra có hướng dẫn sửa');
   assert.ok(text.includes('Tệ nhất: Unexpected Rotation'), 'có dòng tệ nhất');
   assert.equal(text.split('\n').length, 40, 'đúng 40 dòng');
   const goodText = exportErrorReport(runAllErrorChecks(rigGood, clipGood));
-  assert.ok(goodText.includes('99.72/100'), 'báo cáo rig tốt có điểm 99,72');
+  assert.ok(goodText.includes('98.47/100'), 'báo cáo rig tốt có điểm 98,47');
   assert.ok(!goodText.includes('[FAIL]'), 'báo cáo rig tốt không có dòng FAIL');
+  assert.ok(goodText.includes('[WARN] Volume Loss'), 'báo cáo rig tốt có dòng WARN volumeLoss (mesh hở)');
 });
 check('91 exportErrorReport json: object thuần đủ 12 kiểm tra; format lạ throw', () => {
   const results = runAllErrorChecks(rigBad, clipBad);
   const js = exportErrorReport(results, { format: 'json' });
   assert.equal(typeof js, 'object');
   assert.equal(js.checks.length, 12);
-  approx(js.totalScore, 54.76, 0.01, 'json giữ điểm tổng');
+  approx(js.totalScore, 58.8, 0.01, 'json giữ điểm tổng');
   assert.equal(js.checks.find((c) => c.id === 'volumeLoss').value, 27.121);
   js.checks[0].value = 999;
   assert.notEqual(results.checks[0].value, 999, 'json là deep copy, sửa nó không động kết quả gốc');

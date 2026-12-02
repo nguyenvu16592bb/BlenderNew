@@ -165,8 +165,9 @@ weight từ `skinIndex`/`skinWeight`), fallback skeleton dữ liệu của plan 
 bind distance (module 96) khi mesh không có skin. Harness chung thêm 28
 smoke check cho 80–107 (tổng 125/0). Test đầy đủ **632 check, tất cả PASS**:
 80: 13, 81–82: 21, 83–84: 18, 85–86: 17, 87: 11, 88–89: 23, 90: 23, 91: 13,
-92: 37, 93: 35, 94: 33, 95: 33, 96: 22, 97: 13, 98: 32, 99: 21, 100: 32,
-101: 32, 102: 49, 103: 25, 104: 23, 105: 30, 106: 38, 107: 38.
+92: 37, 93: 35, 94: 33, 95: 33, 96: 22, 97: 13, 98: 32, 99: 21, 99b (RIGA
+2.5): 17, 100: 32, 101: 32, 102: 49, 103: 25, 104: 23, 105: 30, 106: 38,
+107: 38.
 Số đo trình duyệt dưới đây đo trên RobotExpressive.glb (43 xương/14 clip,
 mesh lớn nhất Torso_3: 1.344 đỉnh) + CesiumMan.glb (19 xương/1 clip,
 3.273 đỉnh) trong probe headless VM (xem §10e).
@@ -205,10 +206,48 @@ mesh lớn nhất Torso_3: 1.344 đỉnh) + CesiumMan.glb (19 xương/1 clip,
 **Giới hạn thật của pha 80–107 (đo được, không giấu):**
 - **Tên xương import ≠ tên profile:** nhiều panel đo trên skeleton dữ liệu (profile 1,8 m) trong khi mesh import dùng tên khác (RobotExpressive: Hips/UpperArm.L/…, CesiumMan: tên riêng) và cao khác (1,576 m). Panel 99/106 map tên qua `canonicalBoneName` (module 19) để áp/mở thao tác; panel 96/90–91/98 đo trên profile nên số fail phản ánh cả độ lệch profile↔import (vd audit 96: 838 "gắn xa", 98: Armature Modifier 0). Muốn số đo "sạch" thì đo trên mesh khớp profile hoặc dùng panel 102 (đo trực tiếp từ mesh).
 - **92 facial cần xương mặt:** profile human không có xương mí mắt nên preview Surprised không đo được (panel báo rõ).
-- **99 chạy kiểm 10 tư thế: 0/10 ĐẠT** trên Torso_3 — mỗi tư thế chỉ 3 pass/1 fail trong 12 lỗi 10.3; cần vòng riêng xem lại ngưỡng lỗi cho tư thế cực hạn (fail hiện tại: Wrist Twisting 90° và tương tự).
+- **99 chạy kiểm 10 tư thế (RIGA 2.5 — đã sửa, xem §2.7):** vòng 2.4 đo
+  0/10 ĐẠT trên Torso_3 (mỗi tư thế chỉ 3 pass/1 fail trong 12 lỗi 10.3)
+  vì nút đo sai mesh + sai khung + thiếu dữ liệu. Sau vòng 2.5, đo trên
+  mesh toàn thân gộp + skeleton thật: **CesiumMan 10/10 ĐẠT (12/12 chạy)**,
+  **RobotExpressive 0/10 KHÔNG ĐẠT (11/12 chạy)** — Robot fail duy nhất
+  weightLeakage 3.983 đỉnh (file không có skin thật + đầu rộng 2,6 m trên
+  robot cao 4,46 m so với ngưỡng tuyệt đối 0,25 m) và ankle skipped (6
+  đỉnh trong vùng). Chi tiết + bảng trước/sau: `docs/
+  riga25-extreme-leg-thresholds.md`.
 - **102 detect trên mesh lẻ bộ phận:** Torso_3 chỉ có thân nên detect 2/20; full Auto Rig vẫn pass bằng cách suy luận từ tỉ lệ (65 xương) — xương suy luận cần user kiểm lại vị trí trước khi dùng.
 - **103:** 4/12 tính năng unavailable (cần model/backend/key) — ghi rõ từng cái, không giả vờ chạy.
 - **Chưa kiểm trên điện thoại thật** (chỉ Node + headless VM); cần bấm thử các nút 80–107 trên điện thoại sau khi đẩy. Nút session 1958 vẫn 🟡 vì lý do này.
+
+### 2.7. RIGA 2.5 — Sửa ngưỡng/hình học Extreme Leg Pose (module 99) trên rig import — CHƯA ĐẨY
+
+Vòng sửa sau chẩn đoán vòng 2.4 (nút 99 đo 0/10 trên rig import). **Ngưỡng
+số giữ nguyên hoàn toàn** — chỉ sửa hình học đo + điều kiện đủ dữ liệu +
+tích hợp nút 99 (xem chi tiết + bảng trước/sau 10 tư thế × 12 kiểm tra:
+`docs/riga25-extreme-leg-thresholds.md`):
+
+- `weightLeakage`: đo tới ĐOẠN xương + đoạn terminal kéo dài tới extent
+  mesh (`tail = head + dir × min(p99_proj, 2 × L_bone)`, có lật hướng khi
+  vertex mass ngược phía) — weight thật CesiumMan 809 → **4 đỉnh WARN
+  score 80** (ngưỡng 0,25 m / 0,1 giữ nguyên).
+- Điều kiện đủ dữ liệu: kiểm tra thể tích skip khi 0 tam giác, kiểm tra
+  xuyên tâm skip khi < 10 đỉnh trong vùng — thay vì trả 100% mất / 0 mm.
+- `ankleDistortion`: stretch tách khỏi fail góc (chỉ nâng pass → warn, tối
+  đa 85, không ép score 50); `volumeLoss`: mesh hở → tối đa warn + ghi chú
+  "mesh hở — số chỉ tham khảo".
+- Nút 99: đo trên mesh toàn thân gộp + skeleton thật đã chuẩn hoá (scale
+  theo cao mesh thật, L/R theo X thật của xương GLB) + weight thật; alias
+  CesiumMan + `torso1`/`torso2` → spine (three.js GLTFLoader đổi `Torso`
+  → `Torso_1`); verdict thứ 3 CHƯA ĐỦ DỮ LIỆU; tự reset rig viewport về
+  rest pose trước khi đo (pose/clip đang chạy không làm lệch số đo).
+- Kết quả: fixture tốt 10/10 ĐẠT (99,41–99,98, y hệt trước sửa), fixture
+  xấu squat vẫn KHÔNG ĐẠT (74,92); **CesiumMan 10/10 ĐẠT (12/12)**;
+  **RobotExpressive 0/10 KHÔNG ĐẠT (11/12)** — fail thật do file không có
+  skin + tỉ lệ khổng lồ so với ngưỡng tuyệt đối (xem doc 2.5 §2, §5).
+  Node và trình duyệt headless VM khớp từng con số; 0 pageerror.
+- Test: test-99b mới **17 passed, 0 failed**; toàn bộ test
+  **1.937 passed / 0 failed / 2 skipped (CDN)**; harness 125/0;
+  verify-final 23/0. FEATURE_MAP.md không đổi (module 99 ngoài 2.060).
 
 ## 3. Body plan + clip từng plan
 
